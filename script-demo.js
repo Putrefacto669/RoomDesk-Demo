@@ -610,7 +610,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const reportNames = { reservations: 'Reservaciones', occupancy: 'Ocupación', guests: 'Huéspedes', revenue: 'Ingresos', consumptions: 'Consumos', channels: 'Canales' };
     const sum = (list, fn) => list.reduce((t, x) => t + fn(x), 0);
 
-    // Devuelve { headers, rows, total, note }. Las columnas que terminan en "*" son numéricas.
+    // Suma por grupo, de mayor a menor. Muestra cinco como máximo y junta el resto en "Otros".
+    function groupTotals(list, keyOf, valueOf) {
+        const totals = new Map();
+        list.forEach(x => totals.set(keyOf(x), (totals.get(keyOf(x)) || 0) + valueOf(x)));
+        const all = [...totals].sort((a, b) => b[1] - a[1]);
+        return all.length <= 5 ? all : [...all.slice(0, 4), ['Otros', sum(all.slice(4), x => x[1])]];
+    }
+
+    // Devuelve { headers, rows, total, note } y, para el PDF, { widths, kpis, chart, barCol, statusCol }. Las columnas que terminan en "*" son numéricas.
     function buildReport(type, from, to) {
         const inRange = d => from <= d && d <= to;
         const end = addDays(to, 1);
@@ -624,6 +632,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 headers: ['Huésped', 'Hab.', 'Check-In', 'Check-Out', 'Estado', 'Noches*', 'Total*'],
                 rows: list.map(r => [guestOf(r).name, roomNumber(r), fmtDate(r.checkin), fmtDate(r.checkout), statusNames[r.status], nights(r), money(stayTotal(r))]),
                 total: money(sum(list.filter(r => r.status !== 'cancelled'), stayTotal)),
+                widths: [3.2, 1, 1.6, 1.6, 1.7, 1.1, 1.8], statusCol: 4,
+                kpis: [['Reservaciones', list.length], ['Confirmadas', list.filter(r => r.status === 'confirmed').length], ['Pendientes', list.filter(r => r.status === 'pending').length], ['Valor total', money(sum(list.filter(r => r.status !== 'cancelled'), stayTotal))]],
             };
         }
         if (type === 'occupancy') {
@@ -640,15 +650,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 note: 'Noches con reservación confirmada dentro del período.',
                 headers: ['Habitación', 'Tipo', 'Noches ocupadas*', 'Noches del período*', 'Ocupación*'],
                 rows: roomsData.map((r, i) => [r.number, r.type, occupied[i], days, pct(occupied[i], days)]),
-                total: pct(sum(occupied, x => x), days * roomsData.length),
+                total: pct(sum(occupied, x => x), days * roomsData.length), totalLabel: 'Ocupación promedio',
+                widths: [1.4, 1.6, 1.6, 1.7, 3], barCol: 4,
+                kpis: [['Ocupación promedio', pct(sum(occupied, x => x), days * roomsData.length)], ['Noches ocupadas', sum(occupied, x => x)], ['Noches disponibles', days * roomsData.length - sum(occupied, x => x)], ['Habitaciones', roomsData.length]],
             };
         }
         if (type === 'guests') {
             const stays = g => reservationsData.filter(r => r.guestId === g.id && r.status !== 'cancelled' && overlaps(r)).length;
+            const list = guestsData.filter(stays);
+            const total = sum(list, stays);
             return {
                 note: 'Huéspedes con estadías dentro del período.',
                 headers: ['Nombre', 'Correo', 'Teléfono', 'Estadías*'],
-                rows: guestsData.filter(stays).map(g => [g.name, g.email, g.phone || '—', stays(g)]),
+                widths: [2.6, 3, 1.8, 1.1],
+                kpis: [['Huéspedes', list.length], ['Estadías', total], ['Estadías por huésped', list.length ? (total / list.length).toFixed(1) : '0.0']],
+                rows: list.map(g => [g.name, g.email, g.phone || '—', stays(g)]),
             };
         }
         if (type === 'channels') {
@@ -663,6 +679,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 headers: ['Canal', 'Reservaciones*', 'Noches*', 'Participación*', 'Hospedaje*'],
                 rows: rows.map(c => [c.name, c.count, c.nights, `${all ? (c.total * 100 / all).toFixed(1) : '0.0'}%`, money(c.total)]),
                 total: money(all),
+                widths: [2.4, 1.6, 1.2, 2.8, 1.8], barCol: 3,
+                kpis: [['Hospedaje', money(all)], ['Reservaciones', list.length], ['Noches', sum(list, nights)], ['Canal principal', all ? rows[0].name : '—']],
             };
         }
         const charges = billingData.filter(b => inRange(b.date)).sort((a, b) => a.date.localeCompare(b.date));
@@ -672,6 +690,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 headers: ['Fecha', 'Habitación', 'Concepto', 'Categoría', 'Monto*'],
                 rows: charges.map(b => [fmtDate(b.date), roomNumber(b), b.item, b.category, money(b.amount)]),
                 total: money(sum(charges, b => b.amount)),
+                widths: [1.4, 1.3, 3.2, 2, 1.6],
+                kpis: [['Total consumido', money(sum(charges, b => b.amount))], ['Consumos', charges.length], ['Consumo promedio', money(charges.length ? sum(charges, b => b.amount) / charges.length : 0)]],
+                chart: { title: 'Consumo por categoría', items: groupTotals(charges, b => b.category, b => b.amount) },
             };
         }
         const entries = [
@@ -683,6 +704,9 @@ document.addEventListener('DOMContentLoaded', () => {
             headers: ['Fecha', 'Origen', 'Detalle', 'Hab.', 'Monto*'],
             rows: entries.map(e => [fmtDate(e[0]), e[1], e[2], e[3], money(e[4])]),
             total: money(sum(entries, e => e[4])),
+            widths: [1.4, 1.5, 4, 0.9, 1.7],
+            kpis: [['Ingresos totales', money(sum(entries, e => e[4]))], ['Hospedaje', money(sum(entries.filter(e => e[1] === 'Hospedaje'), e => e[4]))], ['Consumos', money(sum(charges, b => b.amount))]],
+            chart: { title: 'Ingresos por habitación', items: groupTotals(entries, e => `Hab. ${e[3]}`, e => e[4]) },
         };
     }
 
@@ -705,60 +729,145 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="table-responsive"><table class="crud-table">
                 <thead><tr>${r.headers.map((h, i) => `<th${cls(i)}>${headText(h)}</th>`).join('')}</tr></thead>
                 <tbody>${r.rows.length ? r.rows.map(row => `<tr class="row-empty">${row.map((c, i) => `<td${cls(i)}>${esc(c)}</td>`).join('')}</tr>`).join('') : emptyRow(r.headers.length, 'No hay datos en este período.')}</tbody>
-                ${r.total && r.rows.length ? `<tfoot><tr><td colspan="${r.headers.length - 1}">Total</td><td class="num">${r.total}</td></tr></tfoot>` : ''}
+                ${r.total && r.rows.length ? `<tfoot><tr><td colspan="${r.headers.length - 1}">${r.totalLabel || 'Total'}</td><td class="num">${r.total}</td></tr></tfoot>` : ''}
             </table></div>`;
         $('report-preview').style.display = 'block';
     }
 
+    // Limelight (licencia OFL), recortada a las letras de "RoomDesk" para el logo del PDF.
+    const LOGO_FONT = 'AAEAAAAPAIAAAwBwR0RFRgARAAkAAAEYAAAAFk9TLzJpGw1wAAACIAAAAGBjbWFwAfYBvAAAAuAAAABsY3Z0IBevCIoAAAG4AAAAMGZwZ21Bef+XAAAMeAAAB0lnYXNwAAAAEAAAAPwAAAAIZ2x5Zm73s84AAAaUAAAF4mhlYWQfj0RaAAAB6AAAADZoaGVhD78HSAAAAXAAAAAkaG10eCtfA70AAAGUAAAAJGxvY2EFbAcIAAABBAAAABRtYXhwARAIHAAAATAAAAAgbmFtZUUxYvcAAANMAAADRnBvc3T/lwBLAAABUAAAACBwcmVwAUUqKwAAAoAAAABgAAEAAf//AA8AAAAAAAAAXAEdAYAByQI7AoYC8QABAAAADAAAAAAAAAACAAEAAQAIAAEAAAABAAAACQCYAAcAAAAAAAIALgA5ADwAAACSB0kAAwAAAAMAAAAAAAD/lABLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAB0j9iwAAClv/hP9YCPAAAQAAAAAAAAAAAAAAAAAAAAkBmwAAAcgAAAYqALEF3QCxBRQAUQUiAK0IqQCtBRcAUQP/AF8AAAAAAAAAAAAAAAAAUQBJAFECHwBJAEoFlP/3BYcEPv/3/sAFmf/3Bh4EPv/3/q4AAQAAAAEAgwehCA9fDzz1IAkIAAAAAADLpmK1AAAAAMxXl1n/hP2ECPAHSAAAAAgAAgAAAAAAAAADBN0BkAAFAAAFmgUzAAABHwWaBTMAAAPRAFgCiAAAAgAAAAAAAAAAAIAAACcAAABKAAAAAAAAAABTVEMgAEAAIABzB0j9hgAAB0gCdSAAAJMAAAAABCwFhwAAACAAAUuwelJYsQEBjlm5CAAIAGMgsAEjRCCwAyNwsBVFICCwKGBmIIpVWLACJWGwAUVjI2KwAiNEswoLAwIrswwRAwIrsxIXAwIrWbIEKAdFUkSzDBEEAiu4Af+FsASNsQUARAAAAAIAAAADAAAAFAADAAEAAAAUAAQAWAAAABIAEAADAAIAIABEAFIAZQBrAG0AbwBz//8AAAAgAEQAUgBlAGsAbQBvAHP////h/77/sf+f/5r/mf+Y/5UAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAZgADAAEECQAAAeYA+gADAAEECQABABIA6AADAAEECQACAA4A2gADAAEECQADAEgAkgADAAEECQAEACIAcAADAAEECQAFABoAVgADAAEECQAGACIANAADAAEECQAOADQAAABoAHQAdABwADoALwAvAHMAYwByAGkAcAB0AHMALgBzAGkAbAAuAG8AcgBnAC8ATwBGAEwATABpAG0AZQBsAGkAZwBoAHQALQBSAGUAZwB1AGwAYQByAFYAZQByAHMAaQBvAG4AIAAxAC4AMAAwADIATABpAG0AZQBsAGkAZwBoAHQAIABSAGUAZwB1AGwAYQByAE4AaQBjAG8AbABlAEYAYQBsAGwAeQA6ACAATABpAG0AZQBsAGkAZwBoAHQAIABSAGUAZwB1AGwAYQByADoAIAAyADAAMQAxAFIAZQBnAHUAbABhAHIATABpAG0AZQBsAGkAZwBoAHQAQwBvAHAAeQByAGkAZwBoAHQAIAAoAGMAKQAgADIAMAAxADAAIABiAHkAIABTAG8AcgBrAGkAbgAgAFQAeQBwAGUAIABDAG8AIAB3AGkAdABoACAAUgBlAHMAZQByAHYAZQBkACAARgBvAG4AdAAgAE4AYQBtAGUAIABMAGkAbQBlAGwAaQBnAGgAdAAuAA0ADQBUAGgAaQBzACAARgBvAG4AdAAgAFMAbwBmAHQAdwBhAHIAZQAgAGkAcwAgAGwAaQBjAGUAbgBzAGUAZAAgAHUAbgBkAGUAcgAgAHQAaABlACAAUwBJAEwAIABPAHAAZQBuACAARgBvAG4AdAAgAEwAaQBjAGUAbgBzAGUALAAgAFYAZQByAHMAaQBvAG4AIAAxAC4AMQAuAA0AVABoAGkAcwAgAGwAaQBjAGUAbgBzAGUAIABpAHMAIABjAG8AcABpAGUAZAAgAGIAZQBsAG8AdwAsACAAYQBuAGQAIABpAHMAIABhAGwAcwBvACAAYQB2AGEAaQBsAGEAYgBsAGUAIAB3AGkAdABoACAAYQAgAEYAQQBRACAAYQB0ADoADQBoAHQAdABwADoALwAvAHMAYwByAGkAcAB0AHMALgBzAGkAbAAuAG8AcgBnAC8ATwBGAEwAAAACALEAAAXSBYcADwAdAE9ACh0cFBAPDQIABAgrS7ALUFhAGgADAwABACcAAAAOIgACAgEBACcAAQENASMEG0AaAAMDAAEAJwAAAAwiAAICAQEAJwABAQ0BIwRZsDsrEyEgFxYWFxYVEAcGBwYjISUWMzMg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sAAVIEewACNCsgABARUUEy6wESotsCAssQABFBOwEiotsCEssBQqLbAmLLAVKyMgLkawAiVGUlggPFkusQsBFCstsCkssBYriiAgPLAFI0KKOCMgLkawAiVGUlggPFkusQsBFCuwBUMusAsrLbAnLLAAFrAEJbAEJiAuRyNHI2GwASsjIDwgLiM4sQsBFCstsCQssQgEJUKwABawBCWwBCUgLkcjRyNhILAFI0KwASsgsGBQWCCwQFFYswMgBCAbswMmBBpZQkIjIEewBUOwgGJgILAAKyCKimEgsANDYGQjsARDYWRQWLADQ2EbsARDYFmwAyWwgGJhsAIlRmE4IyA8IzgbISAgRiNHsAArI2E4IVmxCwEUKy2wIyywCCNCsCIrLbAlLLAVKy6xCwEUKy2wKCywFishIyAgPLAFI0IjOLELARQrsAVDLrALKy2wIiywABZFIyAuIEaKI2E4sQsBFCstsCossBcrLrELARQrLbArLLAXK7AbKy2wLCywFyuwHCstsC0ssAAWsBcrsB0rLbAuLLAYKy6xCwEUKy2wLyywGCuwGystsDAssBgrsBwrLbAxLLAYK7AdKy2wMiywGSsusQsBFCstsDMssBkrsBsrLbA0LLAZK7AcKy2wNSywGSuwHSstsDYssBorLrELARQrLbA3LLAaK7AbKy2wOCywGiuwHCstsDkssBorsB0rLbA6LCstsDsssQAFRVRYsDoqsAEVMBsiWS0AAAA=';
+    const PDF = { cream: [245, 238, 221], soft: [250, 246, 236], brand: [134, 179, 207], blue: [43, 100, 136], ink: [36, 56, 74], muted: [94, 106, 117], line: [222, 214, 196] };
+    const PDF_STATUS = {
+        [statusNames.confirmed]: [[224, 235, 222], [52, 92, 60]],
+        [statusNames.pending]: [[247, 230, 200], [118, 76, 12]],
+        [statusNames.cancelled]: [[244, 219, 214], [150, 55, 47]],
+    };
+
     function makePdf(r) {
         const doc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-        const left = 14, width = 182, bottom = 280;
-        const colW = width / r.headers.length;
-        let y = 14;
+        doc.addFileToVFS('Limelight.ttf', LOGO_FONT);
+        doc.addFont('Limelight.ttf', 'Limelight', 'normal');
+        const title = `Reporte de ${reportNames[r.type]}`;
+        doc.setProperties({ title: `${title} — Hotel Oasis`, creator: 'RoomDesk' });
 
-        doc.setFillColor(43, 100, 136);
-        doc.roundedRect(left, y, width, 14, 3, 3, 'F');
-        doc.setTextColor(255, 255, 255);
-        doc.setFontSize(14); doc.setFont('helvetica', 'bold');
-        doc.text('RoomDesk (Demo)', left + 4, y + 9.5);
-
-        doc.setTextColor(30, 30, 30);
-        doc.setFontSize(16);
-        doc.text(`Reporte de ${reportNames[r.type]}`, left, 40);
-        doc.setFontSize(8); doc.setFont('helvetica', 'normal'); doc.setTextColor(110, 110, 110);
-        doc.text(`Período: ${r.period}`, left, 46);
-        doc.text(r.note, left, 50.5);
-        doc.text(`Generado: ${new Date().toLocaleString('es-GT')} — datos de ejemplo`, left, 55);
-
-        const cell = (text, i, ty) => isNum(r.headers[i])
-            ? doc.text(text, left + colW * (i + 1) - 2, ty, { align: 'right' })
-            : doc.text(text, left + colW * i + 2, ty);
-        const header = () => {
-            doc.setFillColor(36, 56, 74);
-            doc.rect(left, y, width, 9, 'F');
-            doc.setTextColor(255, 255, 255); doc.setFontSize(8); doc.setFont('helvetica', 'bold');
-            r.headers.forEach((h, i) => cell(headText(h), i, y + 6));
-            y += 9;
-            doc.setFont('helvetica', 'normal'); doc.setTextColor(40, 40, 40);
+        const pageW = 210, left = 16, width = 178, right = left + width, bottom = 274;
+        const fill = c => doc.setFillColor(...c);
+        const stroke = (c, w) => { doc.setDrawColor(...c); doc.setLineWidth(w); };
+        const font = (size, color, style = 'normal') => { doc.setFont('helvetica', style); doc.setFontSize(size); doc.setTextColor(...color); };
+        const rightText = (t, x, ty) => doc.text(t, x, ty, { align: 'right' });
+        const fit = (t, max) => {
+            t = String(t);
+            if (doc.getTextWidth(t) <= max) return t;
+            while (t && doc.getTextWidth(`${t}…`) > max) t = t.slice(0, -1);
+            return `${t}…`;
         };
-        const room = h => { if (y + h > bottom) { doc.addPage(); y = 14; header(); } };
+        let y;
 
-        y = 60;
-        header();
-        if (!r.rows.length) { doc.text('No hay datos en este período.', left + 2, y + 6); y += 9; }
-        r.rows.forEach((cells, ri) => {
-            const lines = cells.map(c => doc.splitTextToSize(String(c), colW - 4));
-            const h = Math.max(...lines.map(l => l.length)) * 3.6 + 4.4;
-            room(h);
-            if (ri % 2 === 0) { doc.setFillColor(249, 245, 234); doc.rect(left, y, width, h, 'F'); }
-            lines.forEach((l, i) => l.forEach((t, li) => cell(t, i, y + 5.2 + li * 3.6)));
+        const logo = (size, ty) => { doc.setFont('Limelight', 'normal'); doc.setFontSize(size); doc.setTextColor(...PDF.brand); doc.text('RoomDesk', left, ty); };
+        const newPage = () => {
+            doc.addPage();
+            logo(15, 15);
+            font(8.5, PDF.muted); rightText(`${title}  ·  ${r.period}`, right, 14.5);
+            stroke(PDF.brand, 0.4); doc.line(left, 19, right, 19);
+            y = 26;
+        };
+
+        // Encabezado
+        fill(PDF.cream); doc.rect(0, 0, pageW, 36, 'F');
+        fill(PDF.brand); doc.rect(0, 36, pageW, 1.4, 'F');
+        logo(32, 23.5);
+        font(11, PDF.ink, 'bold'); rightText('Hotel Oasis', right, 18);
+        font(8.5, PDF.muted); rightText('Demo con datos de ejemplo', right, 23.5);
+
+        font(21, PDF.ink, 'bold'); doc.text(title, left, 53);
+        font(10, PDF.blue, 'bold'); doc.text(`Del ${r.period}`, left, 60.5);
+        font(8.5, PDF.muted); doc.text(r.note, left, 66);
+        y = 73;
+
+        // Cifras principales
+        const gap = 4, kpiW = (width - gap * (r.kpis.length - 1)) / r.kpis.length;
+        r.kpis.forEach(([label, value], i) => {
+            const x = left + i * (kpiW + gap);
+            fill(i ? PDF.soft : PDF.blue); doc.roundedRect(x, y, kpiW, 21, 2.5, 2.5, 'F');
+            font(8, i ? PDF.muted : [225, 237, 244]); doc.text(fit(label, kpiW - 8), x + 4, y + 7.5);
+            font(14, i ? PDF.ink : [255, 255, 255], 'bold'); doc.text(fit(value, kpiW - 8), x + 4, y + 15.8);
+        });
+        y += 31;
+
+        // Gráfico de barras
+        if (r.chart && r.chart.items.length) {
+            font(10.5, PDF.ink, 'bold'); doc.text(r.chart.title, left, y);
+            y += 4;
+            const max = Math.max(...r.chart.items.map(x => x[1])), barX = left + 36, barW = width - 36 - 30;
+            r.chart.items.forEach(([label, value]) => {
+                font(8.5, PDF.ink); doc.text(fit(label, 33), left, y + 4.2);
+                fill(PDF.soft); doc.roundedRect(barX, y + 0.8, barW, 4.6, 1, 1, 'F');
+                if (value > 0) { fill(PDF.brand); doc.roundedRect(barX, y + 0.8, Math.max(2, barW * value / max), 4.6, 1, 1, 'F'); }
+                font(8.5, PDF.ink, 'bold'); rightText(money(value), right, y + 4.2);
+                y += 7.6;
+            });
+            y += 8;
+        }
+
+        // Tabla
+        const totalW = sum(r.widths, w => w);
+        const colW = r.widths.map(w => width * w / totalW);
+        const colX = colW.map((_, i) => left + sum(colW.slice(0, i), w => w));
+        const cell = (t, i, ty) => isNum(r.headers[i]) ? rightText(t, colX[i] + colW[i] - 3, ty) : doc.text(t, colX[i] + 3, ty);
+        const header = () => {
+            font(8, PDF.ink, 'bold');
+            const lines = r.headers.map((h, i) => doc.splitTextToSize(headText(h), colW[i] - 5));
+            const h = Math.max(...lines.map(l => l.length)) * 3.4 + 5.2;
+            fill(PDF.cream); doc.rect(left, y, width, h, 'F');
+            stroke(PDF.brand, 0.6); doc.line(left, y + h, right, y + h);
+            lines.forEach((l, i) => l.forEach((t, n) => cell(t, i, y + h - 3 - (l.length - 1 - n) * 3.4)));
             y += h;
+        };
+        const lineH = 3.9, totalH = r.total ? 14 : 0;
+
+        header();
+        if (!r.rows.length) { font(9, PDF.muted); doc.text('No hay datos en este período.', left + 3, y + 8); }
+        r.rows.forEach((cells, ri) => {
+            font(9, PDF.ink);
+            const lines = cells.map((c, i) => doc.splitTextToSize(String(c), colW[i] - 5));
+            const h = Math.max(...lines.map(l => l.length)) * lineH + 5;
+            // La última fila se queda en la misma página que el total.
+            if (y + h + (ri === r.rows.length - 1 ? totalH : 0) > bottom) { newPage(); header(); }
+            lines.forEach((l, i) => {
+                if (i === r.statusCol) {
+                    const [bg, fg] = PDF_STATUS[cells[i]] || [PDF.soft, PDF.ink];
+                    font(8, fg, 'bold'); fill(bg);
+                    doc.roundedRect(colX[i] + 2, y + 1.7, doc.getTextWidth(cells[i]) + 5, 5.6, 2.8, 2.8, 'F');
+                    doc.text(cells[i], colX[i] + 4.5, y + 5.6);
+                    return;
+                }
+                if (i === r.barCol) {
+                    const track = colW[i] - 22, part = Math.min(100, parseFloat(cells[i])) / 100;
+                    fill(PDF.cream); doc.roundedRect(colX[i] + 3, y + 3, track, 3, 1, 1, 'F');
+                    if (part > 0) { fill(PDF.brand); doc.roundedRect(colX[i] + 3, y + 3, Math.max(2, track * part), 3, 1, 1, 'F'); }
+                }
+                font(9, PDF.ink, i === 0 || i === cells.length - 1 ? 'bold' : 'normal');
+                l.forEach((t, n) => cell(t, i, y + 5.7 + n * lineH));
+            });
+            y += h;
+            stroke(PDF.line, 0.2); doc.line(left, y, right, y);
         });
         if (r.total && r.rows.length) {
-            room(10);
-            doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
-            doc.text('Total', left + 2, y + 7);
-            doc.text(r.total, left + width - 2, y + 7, { align: 'right' });
+            fill(PDF.blue); doc.roundedRect(left, y + 3, width, 10, 2, 2, 'F');
+            font(10, [255, 255, 255], 'bold');
+            doc.text(r.totalLabel || 'Total', left + 4, y + 9.4);
+            rightText(r.total, right - 4, y + 9.4);
+        }
+
+        // Pie de página (toLocaleString puede traer espacios que la letra del PDF no tiene)
+        const generated = new Date().toLocaleString('es-GT', { dateStyle: 'short', timeStyle: 'short' }).replace(/\s/g, ' ');
+        const pages = doc.getNumberOfPages();
+        for (let n = 1; n <= pages; n++) {
+            doc.setPage(n);
+            stroke(PDF.line, 0.3); doc.line(left, 282, right, 282);
+            font(8, PDF.muted);
+            doc.text(`Generado el ${generated}`, left, 287.5);
+            rightText(`Página ${n} de ${pages}`, right, 287.5);
         }
         return doc.output('blob');
     }
