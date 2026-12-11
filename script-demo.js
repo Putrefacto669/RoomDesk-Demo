@@ -206,7 +206,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const root = document.documentElement;
         const t = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
         root.setAttribute('data-theme', t);
-        try { localStorage.setItem('theme', t); } catch (e) { }
+        try { localStorage.setItem('roomdesk_theme', t); } catch (e) { }
     });
 
     // ============================================================
@@ -716,7 +716,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const colW = width / r.headers.length;
         let y = 14;
 
-        doc.setFillColor(30, 122, 73);
+        doc.setFillColor(43, 100, 136);
         doc.roundedRect(left, y, width, 14, 3, 3, 'F');
         doc.setTextColor(255, 255, 255);
         doc.setFontSize(14); doc.setFont('helvetica', 'bold');
@@ -734,7 +734,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ? doc.text(text, left + colW * (i + 1) - 2, ty, { align: 'right' })
             : doc.text(text, left + colW * i + 2, ty);
         const header = () => {
-            doc.setFillColor(15, 45, 28);
+            doc.setFillColor(36, 56, 74);
             doc.rect(left, y, width, 9, 'F');
             doc.setTextColor(255, 255, 255); doc.setFontSize(8); doc.setFont('helvetica', 'bold');
             r.headers.forEach((h, i) => cell(headText(h), i, y + 6));
@@ -750,7 +750,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const lines = cells.map(c => doc.splitTextToSize(String(c), colW - 4));
             const h = Math.max(...lines.map(l => l.length)) * 3.6 + 4.4;
             room(h);
-            if (ri % 2 === 0) { doc.setFillColor(241, 247, 243); doc.rect(left, y, width, h, 'F'); }
+            if (ri % 2 === 0) { doc.setFillColor(249, 245, 234); doc.rect(left, y, width, h, 'F'); }
             lines.forEach((l, i) => l.forEach((t, li) => cell(t, i, y + 5.2 + li * 3.6)));
             y += h;
         });

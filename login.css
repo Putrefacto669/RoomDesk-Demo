@@ -3,12 +3,12 @@
    ========================================================================== */
 
 /* ==========================================================================
-   VARIABLES DE DISEÑO (DEFAULT: DARK MODE — Verde Boscoso)
+   VARIABLES DE DISEÑO (DEFAULT: DARK MODE — Merino azul noche)
    ========================================================================== */
 :root {
-  --bg-color: #07100a;
-  --blob-1: #2f855a;
-  --blob-2: #86b63c;
+  --bg-color: #17222c;
+  --blob-1: #3c6d8e;
+  --blob-2: #4f7f9d;
   --blob-opacity: 0.32;
   
   --glass-bg: rgba(255, 255, 255, 0.04);
@@ -19,22 +19,30 @@
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif;
   --font-display: 'Sora', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 
-  --text-main: #ffffff;
-  --text-sub: #8e8e93;
+  --text-main: #F5EEDD;
+  --text-sub: #aab6bf;
   --input-bg: rgba(255, 255, 255, 0.05);
   --btn-bg: rgba(255, 255, 255, 0.12);
   --btn-border: rgba(255, 255, 255, 0.15);
   --btn-text: #ffffff;
   --btn-hover-bg: #ffffff;
-  --btn-hover-text: #07100a;
+  --btn-hover-text: #17222c;
   
-  --accent: #3fbf74;
-  --accent-2: #86b63c;
-  --accent-glow: rgba(63, 191, 116, 0.28);
-  --avatar-circle-bg: #0e2017;
+  --accent: #9cc6df;
+  --accent-2: #86b3cf;
+  --accent-glow: rgba(134, 179, 207, 0.22);
+  --avatar-circle-bg: #22364a;
   
-  --error-color: #ff375f;
-  --error-glow: rgba(255, 55, 95, 0.3);
+  --error-color: #eb9a90;
+  --error-glow: rgba(235, 154, 144, 0.3);
+
+  --font-logo: 'Limelight', 'Sora', serif;
+  --brand: #86b3cf;
+  --success: #9cc9a0;
+  --panel-bg: #1d2c38;
+  --panel-text: #F5EEDD;
+  --panel-sub: #aab6bf;
+  --panel-line: rgba(245, 238, 221, 0.12);
 
   --input-line: rgba(255, 255, 255, 0.14);
   --input-line-focus: var(--accent);
@@ -44,32 +52,38 @@
    VARIABLES DE DISEÑO (LIGHT MODE)
    ========================================================================== */
 body.light-mode {
-  --bg-color: #eef4ef;
-  --blob-1: #2f855a;
-  --blob-2: #86b63c;
-  --blob-opacity: 0.22;
+  --bg-color: #F5EEDD;
+  --blob-1: #86b3cf;
+  --blob-2: #e6d3a6;
+  --blob-opacity: 0.3;
   
-  --glass-bg: rgba(255, 255, 255, 0.55);
+  --glass-bg: rgba(255, 252, 244, 0.7);
   --glass-border: rgba(0, 0, 0, 0.06);
   --glass-shadow: rgba(0, 0, 0, 0.08);
   --glass-highlight: rgba(255, 255, 255, 0.6);
   
-  --text-main: #1c1c1e;
-  --text-sub: #5f6b63;
+  --text-main: #24384a;
+  --text-sub: #576470;
   --input-bg: rgba(0, 0, 0, 0.04);
-  --btn-bg: #1e7a49;
+  --btn-bg: #2b6488;
   --btn-border: transparent;
   --btn-text: #ffffff;
-  --btn-hover-bg: #1e7a49;
+  --btn-hover-bg: #2b6488;
   --btn-hover-text: #ffffff;
   
-  --accent: #1e7a49;
-  --accent-2: #86b63c;
-  --accent-glow: rgba(30, 122, 73, 0.18);
-  --avatar-circle-bg: #e1efe5;
+  --accent: #2b6488;
+  --accent-2: #3a779e;
+  --accent-glow: rgba(58, 119, 158, 0.18);
+  --avatar-circle-bg: #dbe8ef;
   
-  --error-color: #ff375f;
-  --error-glow: rgba(255, 55, 95, 0.25);
+  --error-color: #a63f37;
+  --error-glow: rgba(166, 63, 55, 0.2);
+
+  --success: #3f6b47;
+  --panel-bg: #f0e6cf;
+  --panel-text: #24384a;
+  --panel-sub: #576470;
+  --panel-line: rgba(36, 56, 74, 0.14);
 
   --input-line: rgba(0, 0, 0, 0.2);
   --input-line-focus: var(--accent);
@@ -196,8 +210,8 @@ body:not(.light-mode) .moon-icon {
 .left-panel {
   width: 300px;
   flex-shrink: 0;
-  background: #0b1a12;
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--panel-bg);
+  border-right: 1px solid var(--panel-line);
   padding: 2.5rem 2rem;
   display: flex;
   flex-direction: column;
@@ -206,14 +220,14 @@ body:not(.light-mode) .moon-icon {
   overflow: hidden;
 }
 
-/* Blobs decorativos del panel (verdes) */
+/* Blobs decorativos del panel (Merino) */
 .left-panel::before {
   content: '';
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle 160px at 15% 20%, rgba(47, 133, 90, 0.22), transparent),
-    radial-gradient(circle 130px at 85% 85%, rgba(134, 182, 60, 0.18), transparent);
+    radial-gradient(circle 160px at 15% 20%, rgba(134, 179, 207, 0.22), transparent),
+    radial-gradient(circle 130px at 85% 85%, rgba(134, 179, 207, 0.14), transparent);
   pointer-events: none;
   z-index: 0;
 }
@@ -237,12 +251,12 @@ body:not(.light-mode) .moon-icon {
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #2f855a 0%, #86b63c 100%);
+  background: linear-gradient(135deg, #3a779e 0%, #86b3cf 100%);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 4px 14px rgba(47, 133, 90, 0.4);
+  box-shadow: 0 4px 14px rgba(134, 179, 207, 0.4);
 }
 
 .lp-brand-icon svg {
@@ -251,11 +265,11 @@ body:not(.light-mode) .moon-icon {
 }
 
 .lp-brand-name {
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: #ffffff;
-  letter-spacing: -0.2px;
-  font-family: var(--font-display);
+  font-size: 2.35rem;
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--brand);
+  font-family: var(--font-logo);
 }
 
 /* Badge */
@@ -263,8 +277,8 @@ body:not(.light-mode) .moon-icon {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  background: rgba(63, 191, 116, 0.1);
-  border: 1px solid rgba(63, 191, 116, 0.24);
+  background: rgba(134, 179, 207, 0.1);
+  border: 1px solid rgba(134, 179, 207, 0.24);
   border-radius: 20px;
   padding: 5px 12px;
   width: fit-content;
@@ -274,13 +288,13 @@ body:not(.light-mode) .moon-icon {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #3fbf74;
+  background: var(--accent);
   flex-shrink: 0;
 }
 
 .lp-badge span {
   font-size: 0.72rem;
-  color: #6ad69b;
+  color: var(--accent);
   font-weight: 500;
   font-family: var(--font-sans);
   white-space: nowrap;
@@ -315,8 +329,8 @@ body:not(.light-mode) .moon-icon {
   height: 34px;
   flex-shrink: 0;
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(134, 179, 207, 0.16);
+  border: 1px solid var(--panel-line);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -337,7 +351,7 @@ body:not(.light-mode) .moon-icon {
 .lp-feat-title {
   font-size: 0.82rem;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--panel-text);
   font-family: var(--font-sans);
 }
 
@@ -353,7 +367,7 @@ body:not(.light-mode) .moon-icon {
   color: rgba(255, 255, 255, 0.15);
   font-family: var(--font-sans);
   padding-top: 1rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-top: 1px solid var(--panel-line);
 }
 
 /* Mobile: ocultar panel, split-layout transparente */
@@ -404,7 +418,7 @@ form .svgContainer {
   border: 1px solid var(--glass-border);
   box-shadow:
     inset 0 4px 12px rgba(0, 0, 0, 0.2),
-    0 0 0 1px rgba(63, 191, 116, 0.22),
+    0 0 0 1px rgba(134, 179, 207, 0.22),
     0 0 42px var(--accent-glow);
   overflow: hidden;
   transition: box-shadow 0.4s ease;
@@ -620,7 +634,7 @@ form button {
   display: block;
   width: 100%;
   height: 58px;
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+  background: linear-gradient(135deg, #2b6488 0%, #3a779e 100%);
   border: none;
   border-radius: 16px;
   font-size: 1.05rem;
@@ -743,8 +757,8 @@ body.light-mode .toggle-password:hover {
 /* ==========================================================================
    DEMO — ajustes de legibilidad y pantallas bajas
    ========================================================================== */
-.lp-tagline { color: rgba(255, 255, 255, 0.65); }
-.lp-feat-sub, .lp-footer { color: rgba(255, 255, 255, 0.55); }
+.lp-tagline { color: var(--panel-sub); }
+.lp-feat-sub, .lp-footer { color: var(--panel-sub); }
 
 @media (max-height: 640px) and (min-width: 480px) {
   html, body { overflow-y: auto; }

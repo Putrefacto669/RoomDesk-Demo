@@ -318,16 +318,16 @@ gsap.set(armR, { x: -93, y: 220, rotation: -105, transformOrigin: 'top right' })
 // ==========================================================================
 
 // Cargar tema guardado
-function readTheme() { try { return localStorage.getItem('theme'); } catch (err) { return null; } }
+function readTheme() { try { return localStorage.getItem('roomdesk_theme'); } catch (err) { return null; } }
 const savedTheme = readTheme();
-if (savedTheme === 'light') {
+if (savedTheme !== 'dark') {
   document.body.classList.add('light-mode');
 }
 
 themeToggleBtn.addEventListener('click', () => {
   document.body.classList.toggle('light-mode');
   const newTheme = document.body.classList.contains('light-mode') ? 'light' : 'dark';
-  try { localStorage.setItem('theme', newTheme); } catch (err) { }
+  try { localStorage.setItem('roomdesk_theme', newTheme); } catch (err) { }
 });
 
 // ==========================================================================
@@ -353,13 +353,13 @@ function showLoginError(message) {
     errorMsg.className = 'form-error-message';
     errorMsg.textContent = message;
     errorMsg.style.cssText = `
-        color: var(--error-color, #ff375f);
+        color: var(--error-color);
         text-align: center;
         margin-top: 12px;
         font-size: 0.85rem;
         font-weight: 500;
         animation: fadeIn 0.3s ease;
-        background: rgba(255, 55, 95, 0.1);
+        background: rgba(176, 72, 62, 0.1);
         padding: 10px;
         border-radius: 8px;
     `;
@@ -402,7 +402,7 @@ function showLoginSuccess(userName) {
     successMsg.className = 'form-success-message';
     successMsg.textContent = `¡Bienvenido ${userName}!`;
     successMsg.style.cssText = `
-        color: #4CAF50;
+        color: var(--success);
         text-align: center;
         margin-top: 12px;
         font-size: 0.9rem;

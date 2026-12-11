@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="dark">
+<html lang="es" data-theme="light">
 
 <head>
     <meta charset="UTF-8">
@@ -14,9 +14,9 @@
         // Sin sesión de demo se vuelve al login. Es solo una muestra: no protege datos reales.
         (function () {
             var ok = false, theme = null;
-            try { ok = sessionStorage.getItem('roomdesk_demo_session') === '1'; theme = localStorage.getItem('theme'); } catch (e) { }
+            try { ok = sessionStorage.getItem('roomdesk_demo_session') === '1'; theme = localStorage.getItem('roomdesk_theme'); } catch (e) { }
             if (!ok) window.location.replace('index.html');
-            if (theme === 'light') document.documentElement.setAttribute('data-theme', 'light');
+            if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
         })();
     </script>
 </head>
