@@ -43,13 +43,29 @@ document.addEventListener('DOMContentLoaded', () => {
         { id: 'r12', number: 'SM1', type: 'Semi', price: 160, status: 'Disponible' },
     ];
 
+    // Código telefónico por país: el huésped elige el país y escribe solo su número.
+    const COUNTRIES = [
+        ['GT', 'Guatemala', '+502'], ['SV', 'El Salvador', '+503'], ['HN', 'Honduras', '+504'], ['NI', 'Nicaragua', '+505'],
+        ['CR', 'Costa Rica', '+506'], ['PA', 'Panamá', '+507'], ['BZ', 'Belice', '+501'], ['MX', 'México', '+52'],
+        ['US', 'Estados Unidos', '+1'], ['CA', 'Canadá', '+1'], ['CU', 'Cuba', '+53'], ['DO', 'República Dominicana', '+1'],
+        ['PR', 'Puerto Rico', '+1'], ['CO', 'Colombia', '+57'], ['VE', 'Venezuela', '+58'], ['EC', 'Ecuador', '+593'],
+        ['PE', 'Perú', '+51'], ['BO', 'Bolivia', '+591'], ['CL', 'Chile', '+56'], ['AR', 'Argentina', '+54'],
+        ['UY', 'Uruguay', '+598'], ['PY', 'Paraguay', '+595'], ['BR', 'Brasil', '+55'], ['ES', 'España', '+34'],
+        ['FR', 'Francia', '+33'], ['DE', 'Alemania', '+49'], ['IT', 'Italia', '+39'], ['GB', 'Reino Unido', '+44'],
+        ['NL', 'Países Bajos', '+31'], ['CH', 'Suiza', '+41'], ['BE', 'Bélgica', '+32'], ['PT', 'Portugal', '+351'],
+        ['SE', 'Suecia', '+46'], ['IL', 'Israel', '+972'], ['IN', 'India', '+91'], ['CN', 'China', '+86'],
+        ['JP', 'Japón', '+81'], ['KR', 'Corea del Sur', '+82'], ['AU', 'Australia', '+61'], ['NZ', 'Nueva Zelanda', '+64'],
+    ];
+    const dialOf = code => (COUNTRIES.find(c => c[0] === code) || COUNTRIES[0])[2];
+    const phoneOf = g => g && g.phone ? `${dialOf(g.country)} ${g.phone}` : '';
+
     let guestsData = [
-        { id: 'g1', name: 'Edgar Josue López Urbina', email: 'josue.lopez@example.com', phone: '+502 5555 1234' },
-        { id: 'g2', name: 'María Fernanda Castillo', email: 'maria.castillo@example.com', phone: '+502 5555 5678' },
-        { id: 'g3', name: 'Carlos Ramírez', email: 'carlos.ramirez@example.com', phone: '+502 5555 9012' },
-        { id: 'g4', name: 'Ana Sofía Morales', email: 'ana.morales@example.com', phone: '+502 5555 3456' },
-        { id: 'g5', name: 'Luis Fernando Gómez', email: 'luis.gomez@example.com', phone: '+502 5555 7890' },
-        { id: 'g6', name: 'Paola Hernández', email: 'paola.hernandez@example.com', phone: '+502 5555 2345' },
+        { id: 'g1', name: 'Edgar Josue López Urbina', email: 'josue.lopez@example.com', country: 'GT', phone: '5555 1234' },
+        { id: 'g2', name: 'María Fernanda Castillo', email: 'maria.castillo@example.com', country: 'GT', phone: '5555 5678' },
+        { id: 'g3', name: 'Carlos Ramírez', email: 'carlos.ramirez@example.com', country: 'MX', phone: '55 1234 9012' },
+        { id: 'g4', name: 'Ana Sofía Morales', email: 'ana.morales@example.com', country: 'SV', phone: '7555 3456' },
+        { id: 'g5', name: 'Luis Fernando Gómez', email: 'luis.gomez@example.com', country: 'GT', phone: '5555 7890' },
+        { id: 'g6', name: 'Paola Hernández', email: 'paola.hernandez@example.com', country: 'US', phone: '305 555 0199' },
     ];
 
     // Huésped y habitación van por id: así cualquier edición se refleja en todos lados.
@@ -63,10 +79,10 @@ document.addEventListener('DOMContentLoaded', () => {
     ];
 
     let billingData = [
-        { id: 'c1', roomId: 'r1', item: 'Cerveza Gallo x4', category: 'Minibar', amount: 80, date: iso(0) },
-        { id: 'c2', roomId: 'r4', item: 'Desayuno Continental', category: 'Restaurante', amount: 150, date: iso(-1) },
-        { id: 'c3', roomId: 'r7', item: 'Tour Volcán Pacaya', category: 'Actividades', amount: 320, date: iso(-1) },
-        { id: 'c4', roomId: 'r10', item: 'Lavandería', category: 'Servicios', amount: 60, date: iso(0) },
+        { id: 'c1', resId: 'res1', roomId: 'r1', item: 'Cerveza Gallo x4', category: 'Minibar', amount: 80, date: iso(0) },
+        { id: 'c2', resId: 'res2', roomId: 'r4', item: 'Desayuno Continental', category: 'Restaurante', amount: 150, date: iso(-1) },
+        { id: 'c3', resId: 'res3', roomId: 'r7', item: 'Tour Volcán Pacaya', category: 'Actividades', amount: 320, date: iso(-1) },
+        { id: 'c4', resId: 'res4', roomId: 'r10', item: 'Lavandería', category: 'Servicios', amount: 60, date: iso(0) },
     ];
 
     let channelsData = [
@@ -82,6 +98,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const roomNumber = r => roomsData.find(x => x.id === r.roomId)?.number || '—';
     const nights = r => daysBetween(r.checkin, r.checkout);
     const stayTotal = r => nights(r) * r.price;
+    // Un consumo pertenece a una estadía: de ahí salen la habitación y el huésped.
+    const resOf = b => reservationsData.find(r => r.id === b.resId);
+    const consumerOf = b => guestOf(resOf(b) || {}).name || '—';
+    // Alojado hoy: entró y todavía no le toca salir.
+    const inHouse = r => r.status === 'confirmed' && r.checkin <= iso(0) && iso(0) < r.checkout;
 
     function roomStatus(room) {
         if (room.status === 'Mantenimiento') return 'Mantenimiento';
@@ -241,6 +262,50 @@ document.addEventListener('DOMContentLoaded', () => {
         return out;
     }
 
+    // ============================================================
+    // HISTORIAL DE MOVIMIENTOS
+    // ============================================================
+    const LOG_TYPE = { Reservaciones: 'Reservaciones', Huéspedes: 'Huéspedes', Habitaciones: 'Habitaciones', Consumo: 'Consumo', 'Config. Canal': 'Canales' };
+    const LOG_TYPES = ['Huéspedes', 'Reservaciones', 'Habitaciones', 'Consumo', 'Canales'];
+    const ACTION_BADGE = { Alta: 'arrival', Edición: 'channel', Baja: 'departure', Voucher: 'pending' };
+    const roomStateName = s => s === 'Mantenimiento' ? 'Mantenimiento' : 'En servicio';
+    const DESCRIBE = {
+        Reservaciones: r => `${guestOf(r).name || '—'} · Hab. ${roomNumber(r)} · ${fmtDate(r.checkin)} al ${fmtDate(r.checkout)}`,
+        Huéspedes: g => g.name,
+        Habitaciones: r => `Habitación ${r.number} (${r.type})`,
+        Consumo: b => `${b.item} · ${money(b.amount)} · Hab. ${roomNumber(b)} (${consumerOf(b)})`,
+        'Config. Canal': c => `Canal ${c.name}`,
+    };
+    // Campos que se comparan al editar, para anotar qué cambió.
+    const DIFF = {
+        Reservaciones: [['Huésped', r => guestOf(r).name], ['Habitación', roomNumber], ['Entrada', r => fmtDate(r.checkin)], ['Salida', r => fmtDate(r.checkout)], ['Tarifa', r => money(r.price)], ['Canal', r => r.channel], ['Estado', r => statusNames[r.status]]],
+        Huéspedes: [['Nombre', g => g.name], ['Correo', g => g.email], ['Teléfono', g => phoneOf(g) || '—']],
+        Habitaciones: [['Número', r => r.number], ['Tipo', r => r.type], ['Tarifa', r => money(r.price)], ['Estado', r => roomStateName(r.status)]],
+        Consumo: [['Estadía', b => `Hab. ${roomNumber(b)} (${consumerOf(b)})`], ['Concepto', b => b.item], ['Categoría', b => b.category], ['Monto', b => money(b.amount)], ['Fecha', b => fmtDate(b.date)]],
+        'Config. Canal': [['Nombre', c => c.name], ['Estado', c => c.active ? 'Activo' : 'Inactivo']],
+    };
+    let historyData = [];
+    let historyFilter = 'Todos';
+    const logEvent = (type, action, text, detail = '', at = new Date()) => historyData.push({ id: newId('h'), at, type, action, text, detail });
+    const at = (isoDay, hh, mm) => new Date(`${isoDay}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00`);
+    const before = (isoDay, n) => (isoDay < iso(0) ? addDays(isoDay, -n) : iso(-n));
+
+    // Historial de ejemplo, coherente con los datos de la demo.
+    reservationsData.forEach((r, i) => {
+        const day = before(r.checkin, 3);
+        logEvent('Huéspedes', 'Alta', guestOf(r).name, `${guestOf(r).email} · ${phoneOf(guestOf(r))}`, at(day, 9, 10 + i * 7));
+        logEvent('Reservaciones', 'Alta', DESCRIBE.Reservaciones(r), `Canal: ${r.channel} · ${statusNames[r.status]}`, at(day, 9, 14 + i * 7));
+    });
+    logEvent('Habitaciones', 'Edición', 'Habitación 202 (Triple)', 'Estado: En servicio → Mantenimiento', at(iso(-1), 8, 32));
+    billingData.forEach((b, i) => logEvent('Consumo', 'Alta', DESCRIBE.Consumo(b), b.category, at(b.date, 13 + i, 5 + i * 11)));
+    logEvent('Reservaciones', 'Edición', DESCRIBE.Reservaciones(reservationsData[0]), 'Estado: Pendiente → Confirmada', at(iso(-1), 17, 48));
+
+    // Ningún movimiento de ejemplo puede quedar en el futuro (por ejemplo, si se abre la demo temprano).
+    historyData.forEach((h, i) => { if (h.at > new Date()) h.at = new Date(Date.now() - (historyData.length - i) * 6 * 60000); });
+
+    const fmtTime = d => d.toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' }).replace(/\s/g, ' ');
+    const fmtStamp = d => fmtDate(toIso(d));
+
     const sections = {
         Dashboard: {
             subtitle: 'Resumen de ocupación para hoy.',
@@ -253,13 +318,13 @@ document.addEventListener('DOMContentLoaded', () => {
             subtitle: 'Habitación, fechas, precio y canal.',
             empty: 'No hay reservaciones.',
             head: ['Huésped', 'Habitación', 'Check-In / Out', 'Precio', 'Canal', 'Estado', 'Contacto', 'Acciones'],
-            rows: () => reservationsData.map(r => [r.id, `<td><strong>${esc(guestOf(r).name)}</strong></td><td>${roomChip(r)}</td><td>In: ${fmtDate(r.checkin)}<span class="cell-subtext">Out: ${fmtDate(r.checkout)}</span></td><td><strong>${money(r.price)}</strong><span class="cell-subtext">por noche</span></td><td>${badge('channel', r.channel)}</td><td>${statusBadge(r.status)}</td><td>${esc(guestOf(r).email)}<span class="cell-subtext">${esc(guestOf(r).phone || '—')}</span></td>${actions(r.id)}`]),
+            rows: () => reservationsData.map(r => [r.id, `<td><strong>${esc(guestOf(r).name)}</strong></td><td>${roomChip(r)}</td><td>In: ${fmtDate(r.checkin)}<span class="cell-subtext">Out: ${fmtDate(r.checkout)}</span></td><td><strong>${money(r.price)}</strong><span class="cell-subtext">por noche</span></td><td>${badge('channel', r.channel)}</td><td>${statusBadge(r.status)}</td><td>${esc(guestOf(r).email)}<span class="cell-subtext">${esc(phoneOf(guestOf(r)) || '—')}</span></td>${actions(r.id)}`]),
         },
         Huéspedes: {
             subtitle: 'Registro de nombre, correo y teléfono.',
             empty: 'No hay huéspedes registrados.',
             head: ['Nombre', 'Correo Electrónico', 'Teléfono', 'Acciones'],
-            rows: () => guestsData.map(g => [g.id, `<td><strong>${esc(g.name)}</strong></td><td>${esc(g.email)}</td><td>${esc(g.phone || '—')}</td>${actions(g.id)}`]),
+            rows: () => guestsData.map(g => [g.id, `<td><strong>${esc(g.name)}</strong></td><td>${esc(g.email)}</td><td>${esc(phoneOf(g) || '—')}</td>${actions(g.id)}`]),
         },
         Habitaciones: {
             subtitle: 'Inventario, tarifas y disponibilidad.',
@@ -270,8 +335,8 @@ document.addEventListener('DOMContentLoaded', () => {
         Consumo: {
             subtitle: 'Gastos adicionales y minibar.',
             empty: 'No hay consumos registrados.',
-            head: ['Habitación', 'Concepto', 'Categoría', 'Fecha', 'Importe', 'Acciones'],
-            rows: () => billingData.map(b => [b.id, `<td><strong>${esc(roomNumber(b))}</strong></td><td>${esc(b.item)}</td><td><span class="badge-channel">${esc(b.category)}</span></td><td>${fmtDate(b.date)}</td><td><strong style="color:var(--success-color);">${money(b.amount)}</strong></td>${actions(b.id)}`]),
+            head: ['Habitación', 'Huésped', 'Concepto', 'Categoría', 'Fecha', 'Importe', 'Acciones'],
+            rows: () => billingData.map(b => [b.id, `<td><strong>${esc(roomNumber(b))}</strong></td><td>${esc(consumerOf(b))}</td><td>${esc(b.item)}</td><td><span class="badge-channel">${esc(b.category)}</span></td><td>${fmtDate(b.date)}</td><td><strong style="color:var(--success-color);">${money(b.amount)}</strong></td>${actions(b.id)}`]),
         },
         'Config. Canal': {
             subtitle: 'Canales por los que llegan las reservas.',
@@ -281,6 +346,14 @@ document.addEventListener('DOMContentLoaded', () => {
             rows: () => channelsData.map(c => [c.id, `<td><strong>${esc(c.name)}</strong></td><td>${reservationsData.filter(r => r.channel === c.name).length}</td><td>${channelBadge(c)}</td>${actions(c.id)}`]),
         },
         Reportes: { subtitle: 'Reportes en PDF y canales de reserva.' },
+        Historial: {
+            subtitle: 'Todo lo que se hizo en el panel, separado por tipo.',
+            title: 'Historial de movimientos',
+            empty: 'No hay movimientos de este tipo.',
+            head: ['Fecha y hora', 'Tipo', 'Movimiento', 'Detalle', 'Usuario'],
+            rows: () => [...historyData].sort((a, b) => b.at - a.at).filter(h => historyFilter === 'Todos' || h.type === historyFilter)
+                .map(h => [null, `<td>${fmtStamp(h.at)}<span class="cell-subtext">${fmtTime(h.at)}</span></td><td><span class="badge-channel">${esc(h.type)}</span></td><td>${badge(ACTION_BADGE[h.action], h.action)}</td><td><strong>${esc(h.text)}</strong>${h.detail ? `<span class="cell-subtext">${esc(h.detail)}</span>` : ''}</td><td>admin</td>`]),
+        },
     };
 
     function render() {
@@ -292,7 +365,12 @@ document.addEventListener('DOMContentLoaded', () => {
         $('reports-section').style.display = isReports ? 'block' : 'none';
         $('main-data-box').style.display = isReports ? 'none' : 'flex';
         $('dashboard-cards-section').style.display = isDashboard ? 'grid' : 'none';
-        $('crud-actions-panel').style.display = isDashboard || isReports ? 'none' : 'flex';
+        const isHistory = currentSection === 'Historial';
+        $('crud-actions-panel').style.display = isDashboard || isReports || isHistory ? 'none' : 'flex';
+        $('accounts-section').style.display = currentSection === 'Consumo' ? 'flex' : 'none';
+        if (currentSection === 'Consumo') renderAccounts();
+        $('history-filters').hidden = !isHistory;
+        if (isHistory) renderHistoryFilters();
 
         const cards = document.querySelectorAll('.card-number');
         cards[0].textContent = reservationsData.filter(r => r.status === 'confirmed' && r.checkout >= iso(0)).length;
@@ -317,7 +395,7 @@ document.addEventListener('DOMContentLoaded', () => {
         head.innerHTML = `<tr>${s.head.map(h => `<th>${h}</th>`).join('')}</tr>`;
         const rows = s.rows();
         body.innerHTML = rows.length
-            ? rows.map(([id, cells]) => `<tr data-record-id="${id}" tabindex="0">${cells}</tr>`).join('')
+            ? rows.map(([id, cells]) => id ? `<tr data-record-id="${id}" tabindex="0">${cells}</tr>` : `<tr>${cells}</tr>`).join('')
             : emptyRow(s.head.length, s.empty);
     }
 
@@ -422,6 +500,10 @@ document.addEventListener('DOMContentLoaded', () => {
             showToast('Este huésped tiene reservaciones. Eliminalas primero.', 'error');
             return;
         }
+        if (kind() === 'Reservaciones' && billingData.some(b => b.resId === id)) {
+            showToast('Esta reservación tiene consumos cargados. Eliminalos primero.', 'error');
+            return;
+        }
         if (kind() === 'Habitaciones' && (reservationsData.some(r => r.roomId === id) || billingData.some(b => b.roomId === id))) {
             showToast('Esta habitación tiene reservaciones o consumos. Eliminalos primero.', 'error');
             return;
@@ -432,7 +514,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (!await confirmAction('Esta acción no se puede deshacer.', { title: '¿Eliminar registro?', okText: 'Sí, eliminar' })) return;
         const list = listFor(kind());
-        list.splice(list.findIndex(r => r.id === id), 1);
+        const gone = list.find(r => r.id === id);
+        logEvent(LOG_TYPE[kind()], 'Baja', DESCRIBE[kind()](gone));
+        list.splice(list.indexOf(gone), 1);
         render();
         showToast('Registro eliminado');
     }
@@ -464,11 +548,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 item('Huésped', esc(guestOf(r).name), true) + item('Habitación', esc(roomNumber(r))) + item('Estado', statusBadge(r.status)) +
                 item('Check-In', fmtDate(r.checkin)) + item('Check-Out', fmtDate(r.checkout)) +
                 item('Tarifa por Noche', money(r.price)) + item(`Total (${nights(r)} ${nights(r) === 1 ? 'noche' : 'noches'})`, `<strong>${money(stayTotal(r))}</strong>`) +
-                item('Canal', esc(r.channel)) + item('Teléfono', esc(guestOf(r).phone || '—')) + item('Correo', esc(guestOf(r).email), true)],
+                item('Canal', esc(r.channel)) + item('Teléfono', esc(phoneOf(guestOf(r)) || '—')) + item('Correo', esc(guestOf(r).email), true)],
             Huéspedes: () => {
                 const stays = reservationsData.filter(x => x.guestId === r.id);
                 return ['Ficha del Huésped',
-                    item('Nombre Completo', esc(r.name), true) + item('Correo', esc(r.email)) + item('Teléfono', esc(r.phone || '—')) +
+                    item('Nombre Completo', esc(r.name), true) + item('Correo', esc(r.email)) + item('Teléfono', esc(phoneOf(r) || '—')) +
                     item('Reservaciones', stays.map(x => `Hab. ${esc(roomNumber(x))}: ${fmtDate(x.checkin)} al ${fmtDate(x.checkout)} (${statusNames[x.status].toLowerCase()})`).join('<br>') || 'Ninguna', true)];
             },
             Habitaciones: () => ['Ficha de Habitación',
@@ -476,7 +560,7 @@ document.addEventListener('DOMContentLoaded', () => {
             'Config. Canal': () => ['Ficha del Canal',
                 item('Nombre', esc(r.name)) + item('Estado', channelBadge(r))],
             Consumo: () => ['Detalle del Consumo',
-                item('Concepto', esc(r.item), true) + item('Habitación', esc(roomNumber(r))) + item('Categoría', esc(r.category)) + item('Fecha', fmtDate(r.date)) + item('Importe', money(r.amount))],
+                item('Concepto', esc(r.item), true) + item('Habitación', esc(roomNumber(r))) + item('Huésped', esc(consumerOf(r))) + item('Categoría', esc(r.category)) + item('Fecha', fmtDate(r.date)) + item('Importe', money(r.amount))],
         };
         const [title, html] = views[kind()]();
         fields.innerHTML = `<div class="detail-grid">${html}</div>`;
@@ -494,6 +578,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function openModal(r = null) {
         const v = r || {};
+        // Consumos: solo a estadías en curso (y la propia, si se está editando uno viejo).
+        const stays = reservationsData.filter(x => inHouse(x) || x.id === v.resId).sort((a, b) => roomNumber(a).localeCompare(roomNumber(b), 'es', { numeric: true }));
+        if (kind() === 'Consumo' && !r && !stays.length) {
+            showToast('No hay habitaciones ocupadas hoy para cargarles consumos.', 'error');
+            return;
+        }
         const roomList = [['', 'Selecciona...'], ...roomsData.map(x => [x.id, `${x.number} — ${x.type} (Q${x.price})`])];
         const forms = {
             Reservaciones: () =>
@@ -502,14 +592,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 row(input('input-checkin', 'Check-In', 'date', v.checkin || iso(0)), input('input-checkout', 'Check-Out', 'date', v.checkout || iso(1))) +
                 row(select('input-channel', 'Canal', same(channelsData.filter(c => c.active || c.name === v.channel).map(c => c.name)), v.channel), select('input-status', 'Estado', Object.entries(statusNames), v.status)),
             Huéspedes: () =>
-                input('input-guest-name', 'Nombre Completo', 'text', v.name) + input('input-guest-email', 'Correo Electrónico', 'email', v.email) + input('input-guest-phone', 'Teléfono (opcional)', 'tel', v.phone),
+                input('input-guest-name', 'Nombre Completo', 'text', v.name) + input('input-guest-email', 'Correo Electrónico', 'email', v.email) +
+                `<div class="form-row phone-row">${select('input-guest-country', 'País', COUNTRIES.map(([c, n, d]) => [c, `${n} (${d})`]), v.country || 'GT')}${input('input-guest-phone', 'Teléfono (opcional)', 'tel', v.phone, 'inputmode="tel" autocomplete="tel-national" placeholder="5555 1234"')}</div>`,
             Habitaciones: () =>
                 row(input('input-room-number', 'Número', 'text', v.number), select('input-room-type', 'Tipo', same(['Doble', 'Triple', 'Cuádruple', 'Quíntuple', 'Suite', 'Semi', 'Dorm']), v.type)) +
                 row(input('input-room-price', 'Precio/Noche (Q)', 'number', v.price, priceAttrs), select('input-room-status', 'Estado', [['Disponible', 'En servicio'], ['Mantenimiento', 'Mantenimiento']], v.status)),
             'Config. Canal': () =>
                 row(input('input-channel-name', 'Nombre', 'text', v.name), select('input-channel-active', 'Estado', [['1', 'Activo'], ['0', 'Inactivo']], v.active === false ? '0' : '1')),
             Consumo: () =>
-                select('input-consumption-room', 'Habitación', roomList, v.roomId) +
+                group('input-consumption-res', 'Habitación ocupada', `<select id="input-consumption-res">${options([['', 'Selecciona...'], ...stays.map(x => [x.id, `${roomNumber(x)} · ${guestOf(x).name}`])], v.resId)}</select><span class="field-hint">Solo aparecen las habitaciones con huésped alojado hoy.</span>`) +
                 row(input('input-consumption-item', 'Concepto', 'text', v.item), select('input-consumption-category', 'Categoría', same(['Restaurante', 'Minibar', 'Actividades', 'Servicios']), v.category)) +
                 row(input('input-consumption-amount', 'Monto (Q)', 'number', v.amount, priceAttrs), input('input-consumption-date', 'Fecha', 'date', v.date || iso(0))),
         };
@@ -538,20 +629,24 @@ document.addEventListener('DOMContentLoaded', () => {
             positive('input-room-price');
             if (roomsData.some(r => r.id !== id && r.number.toLowerCase() === data.number.toLowerCase())) errors['input-room-number'] = 'Ya existe una habitación con ese número.';
         } else if (kind() === 'Consumo') {
-            data = { roomId: val('input-consumption-room'), item: val('input-consumption-item'), category: val('input-consumption-category'), amount: num('input-consumption-amount'), date: val('input-consumption-date') };
-            need('input-consumption-room', 'Seleccioná una habitación.');
+            const stay = reservationsData.find(r => r.id === val('input-consumption-res'));
+            data = { resId: val('input-consumption-res'), roomId: stay?.roomId, item: val('input-consumption-item'), category: val('input-consumption-category'), amount: num('input-consumption-amount'), date: val('input-consumption-date') };
+            need('input-consumption-res', 'Seleccioná una habitación ocupada.');
             need('input-consumption-item', 'Ingresá el concepto.');
             need('input-consumption-date', 'Ingresá la fecha.');
             positive('input-consumption-amount');
+            if (stay && data.date && (data.date < stay.checkin || data.date > stay.checkout)) errors['input-consumption-date'] = `La estadía va del ${fmtDate(stay.checkin)} al ${fmtDate(stay.checkout)}.`;
         } else if (kind() === 'Config. Canal') {
             data = { name: val('input-channel-name'), active: val('input-channel-active') === '1' };
             need('input-channel-name', 'Ingresá el nombre del canal.');
             if (channelsData.some(c => c.id !== id && c.name.toLowerCase() === data.name.toLowerCase())) errors['input-channel-name'] = 'Ya existe un canal con ese nombre.';
         } else if (kind() === 'Huéspedes') {
-            data = { name: val('input-guest-name'), email: val('input-guest-email'), phone: val('input-guest-phone') };
+            data = { name: val('input-guest-name'), email: val('input-guest-email'), country: val('input-guest-country'), phone: val('input-guest-phone').replace(/\s+/g, ' ') };
             need('input-guest-name', 'Ingresá el nombre.');
             if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) errors['input-guest-email'] = 'Ingresá un correo válido.';
-            if (data.phone && !/^\+?[\d\s()-]{8,20}$/.test(data.phone)) errors['input-guest-phone'] = 'Ingresá un teléfono válido.';
+            const digits = data.phone.replace(/\D/g, '').length;
+            if (data.phone.startsWith('+')) errors['input-guest-phone'] = 'Escribí solo el número: el código ya lo pone el país.';
+            else if (data.phone && (!/^[\d\s()-]+$/.test(data.phone) || digits < 6 || digits > 12)) errors['input-guest-phone'] = 'Ingresá un teléfono válido (de 6 a 12 dígitos).';
         } else {
             data = { guestId: val('input-guest'), roomId: val('input-room'), price: num('input-price'), checkin: val('input-checkin'), checkout: val('input-checkout'), channel: val('input-channel'), status: val('input-status') };
             need('input-guest', 'Seleccioná un huésped.');
@@ -592,13 +687,21 @@ document.addEventListener('DOMContentLoaded', () => {
         showErrors(errors);
         if (Object.keys(errors).length) return;
 
-        const list = listFor(kind());
-        if (id && kind() === 'Config. Canal') {
+        const k = kind(), list = listFor(k);
+        if (id && k === 'Config. Canal') {
             const old = findRecord(id).name;
             reservationsData.forEach(r => { if (r.channel === old) r.channel = data.name; });
         }
-        if (id) Object.assign(list.find(r => r.id === id), data);
-        else list.push({ id: newId('n'), ...data });
+        const prev = id ? { ...findRecord(id) } : null;
+        let rec;
+        if (id) rec = Object.assign(list.find(r => r.id === id), data);
+        else list.push(rec = { id: newId('n'), ...data });
+        // Si una reserva cambia de habitación, sus consumos la acompañan.
+        if (k === 'Reservaciones') billingData.forEach(b => { if (b.resId === rec.id) b.roomId = rec.roomId; });
+        if (prev) {
+            const changes = DIFF[k].map(([label, f]) => [label, f(prev), f(rec)]).filter(([, a, b]) => a !== b);
+            if (changes.length) logEvent(LOG_TYPE[k], 'Edición', DESCRIBE[k](rec), changes.map(([l, a, b]) => `${l}: ${a} → ${b}`).join(' · '));
+        } else logEvent(LOG_TYPE[k], 'Alta', DESCRIBE[k](rec), k === 'Huéspedes' ? `${rec.email}${rec.phone ? ' · ' + phoneOf(rec) : ''}` : '');
         closeModal();
         render();
         showToast(id ? 'Cambios guardados' : 'Registro añadido');
@@ -664,7 +767,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 headers: ['Nombre', 'Correo', 'Teléfono', 'Estadías*'],
                 widths: [2.6, 3, 1.8, 1.1],
                 kpis: [['Huéspedes', list.length], ['Estadías', total], ['Estadías por huésped', list.length ? (total / list.length).toFixed(1) : '0.0']],
-                rows: list.map(g => [g.name, g.email, g.phone || '—', stays(g)]),
+                rows: list.map(g => [g.name, g.email, phoneOf(g) || '—', stays(g)]),
             };
         }
         if (type === 'channels') {
@@ -687,10 +790,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (type === 'consumptions') {
             return {
                 note: 'Consumos registrados dentro del período.',
-                headers: ['Fecha', 'Habitación', 'Concepto', 'Categoría', 'Monto*'],
-                rows: charges.map(b => [fmtDate(b.date), roomNumber(b), b.item, b.category, money(b.amount)]),
+                headers: ['Fecha', 'Hab.', 'Huésped', 'Concepto', 'Categoría', 'Monto*'],
+                rows: charges.map(b => [fmtDate(b.date), roomNumber(b), consumerOf(b), b.item, b.category, money(b.amount)]),
                 total: money(sum(charges, b => b.amount)),
-                widths: [1.4, 1.3, 3.2, 2, 1.6],
+                widths: [1.4, 0.9, 2.5, 2.6, 1.6, 1.6],
                 kpis: [['Total consumido', money(sum(charges, b => b.amount))], ['Consumos', charges.length], ['Consumo promedio', money(charges.length ? sum(charges, b => b.amount) / charges.length : 0)]],
                 chart: { title: 'Consumo por categoría', items: groupTotals(charges, b => b.category, b => b.amount) },
             };
@@ -734,8 +837,8 @@ document.addEventListener('DOMContentLoaded', () => {
         $('report-preview').style.display = 'block';
     }
 
-    // Limelight (licencia OFL), recortada a las letras de "RoomDesk" para el logo del PDF.
-    const LOGO_FONT = 'AAEAAAAPAIAAAwBwR0RFRgARAAkAAAEYAAAAFk9TLzJpGw1wAAACIAAAAGBjbWFwAfYBvAAAAuAAAABsY3Z0IBevCIoAAAG4AAAAMGZwZ21Bef+XAAAMeAAAB0lnYXNwAAAAEAAAAPwAAAAIZ2x5Zm73s84AAAaUAAAF4mhlYWQfj0RaAAAB6AAAADZoaGVhD78HSAAAAXAAAAAkaG10eCtfA70AAAGUAAAAJGxvY2EFbAcIAAABBAAAABRtYXhwARAIHAAAATAAAAAgbmFtZUUxYvcAAANMAAADRnBvc3T/lwBLAAABUAAAACBwcmVwAUUqKwAAAoAAAABgAAEAAf//AA8AAAAAAAAAXAEdAYAByQI7AoYC8QABAAAADAAAAAAAAAACAAEAAQAIAAEAAAABAAAACQCYAAcAAAAAAAIALgA5ADwAAACSB0kAAwAAAAMAAAAAAAD/lABLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAB0j9iwAAClv/hP9YCPAAAQAAAAAAAAAAAAAAAAAAAAkBmwAAAcgAAAYqALEF3QCxBRQAUQUiAK0IqQCtBRcAUQP/AF8AAAAAAAAAAAAAAAAAUQBJAFECHwBJAEoFlP/3BYcEPv/3/sAFmf/3Bh4EPv/3/q4AAQAAAAEAgwehCA9fDzz1IAkIAAAAAADLpmK1AAAAAMxXl1n/hP2ECPAHSAAAAAgAAgAAAAAAAAADBN0BkAAFAAAFmgUzAAABHwWaBTMAAAPRAFgCiAAAAgAAAAAAAAAAAIAAACcAAABKAAAAAAAAAABTVEMgAEAAIABzB0j9hgAAB0gCdSAAAJMAAAAABCwFhwAAACAAAUuwelJYsQEBjlm5CAAIAGMgsAEjRCCwAyNwsBVFICCwKGBmIIpVWLACJWGwAUVjI2KwAiNEswoLAwIrswwRAwIrsxIXAwIrWbIEKAdFUkSzDBEEAiu4Af+FsASNsQUARAAAAAIAAAADAAAAFAADAAEAAAAUAAQAWAAAABIAEAADAAIAIABEAFIAZQBrAG0AbwBz//8AAAAgAEQAUgBlAGsAbQBvAHP////h/77/sf+f/5r/mf+Y/5UAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAZgADAAEECQAAAeYA+gADAAEECQABABIA6AADAAEECQACAA4A2gADAAEECQADAEgAkgADAAEECQAEACIAcAADAAEECQAFABoAVgADAAEECQAGACIANAADAAEECQAOADQAAABoAHQAdABwADoALwAvAHMAYwByAGkAcAB0AHMALgBzAGkAbAAuAG8AcgBnAC8ATwBGAEwATABpAG0AZQBsAGkAZwBoAHQALQBSAGUAZwB1AGwAYQByAFYAZQByAHMAaQBvAG4AIAAxAC4AMAAwADIATABpAG0AZQBsAGkAZwBoAHQAIABSAGUAZwB1AGwAYQByAE4AaQBjAG8AbABlAEYAYQBsAGwAeQA6ACAATABpAG0AZQBsAGkAZwBoAHQAIABSAGUAZwB1AGwAYQByADoAIAAyADAAMQAxAFIAZQBnAHUAbABhAHIATABpAG0AZQBsAGkAZwBoAHQAQwBvAHAAeQByAGkAZwBoAHQAIAAoAGMAKQAgADIAMAAxADAAIABiAHkAIABTAG8AcgBrAGkAbgAgAFQAeQBwAGUAIABDAG8AIAB3AGkAdABoACAAUgBlAHMAZQByAHYAZQBkACAARgBvAG4AdAAgAE4AYQBtAGUAIABMAGkAbQBlAGwAaQBnAGgAdAAuAA0ADQBUAGgAaQBzACAARgBvAG4AdAAgAFMAbwBmAHQAdwBhAHIAZQAgAGkAcwAgAGwAaQBjAGUAbgBzAGUAZAAgAHUAbgBkAGUAcgAgAHQAaABlACAAUwBJAEwAIABPAHAAZQBuACAARgBvAG4AdAAgAEwAaQBjAGUAbgBzAGUALAAgAFYAZQByAHMAaQBvAG4AIAAxAC4AMQAuAA0AVABoAGkAcwAgAGwAaQBjAGUAbgBzAGUAIABpAHMAIABjAG8AcABpAGUAZAAgAGIAZQBsAG8AdwAsACAAYQBuAGQAIABpAHMAIABhAGwAcwBvACAAYQB2AGEAaQBsAGEAYgBsAGUAIAB3AGkAdABoACAAYQAgAEYAQQBRACAAYQB0ADoADQBoAHQAdABwADoALwAvAHMAYwByAGkAcAB0AHMALgBzAGkAbAAuAG8AcgBnAC8ATwBGAEwAAAACALEAAAXSBYcADwAdAE9ACh0cFBAPDQIABAgrS7ALUFhAGgADAwABACcAAAAOIgACAgEBACcAAQENASMEG0AaAAMDAAEAJwAAAAwiAAICAQEAJwABAQ0BIwRZsDsrEyEgFxYWFxYVEAcGBwYjISUWMzMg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sAAVIEewACNCsgABARUUEy6wESotsCAssQABFBOwEiotsCEssBQqLbAmLLAVKyMgLkawAiVGUlggPFkusQsBFCstsCkssBYriiAgPLAFI0KKOCMgLkawAiVGUlggPFkusQsBFCuwBUMusAsrLbAnLLAAFrAEJbAEJiAuRyNHI2GwASsjIDwgLiM4sQsBFCstsCQssQgEJUKwABawBCWwBCUgLkcjRyNhILAFI0KwASsgsGBQWCCwQFFYswMgBCAbswMmBBpZQkIjIEewBUOwgGJgILAAKyCKimEgsANDYGQjsARDYWRQWLADQ2EbsARDYFmwAyWwgGJhsAIlRmE4IyA8IzgbISAgRiNHsAArI2E4IVmxCwEUKy2wIyywCCNCsCIrLbAlLLAVKy6xCwEUKy2wKCywFishIyAgPLAFI0IjOLELARQrsAVDLrALKy2wIiywABZFIyAuIEaKI2E4sQsBFCstsCossBcrLrELARQrLbArLLAXK7AbKy2wLCywFyuwHCstsC0ssAAWsBcrsB0rLbAuLLAYKy6xCwEUKy2wLyywGCuwGystsDAssBgrsBwrLbAxLLAYK7AdKy2wMiywGSsusQsBFCstsDMssBkrsBsrLbA0LLAZK7AcKy2wNSywGSuwHSstsDYssBorLrELARQrLbA3LLAaK7AbKy2wOCywGiuwHCstsDkssBorsB0rLbA6LCstsDsssQAFRVRYsDoqsAEVMBsiWS0AAAA=';
+    // Gluten Black (licencia OFL), recortada a las letras de "RoomDesk" para el logo del PDF.
+    const LOGO_FONT = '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';
     const PDF = { cream: [245, 238, 221], soft: [250, 246, 236], brand: [134, 179, 207], blue: [43, 100, 136], ink: [36, 56, 74], muted: [94, 106, 117], line: [222, 214, 196] };
     const PDF_STATUS = {
         [statusNames.confirmed]: [[224, 235, 222], [52, 92, 60]],
@@ -745,8 +848,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function makePdf(r) {
         const doc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-        doc.addFileToVFS('Limelight.ttf', LOGO_FONT);
-        doc.addFont('Limelight.ttf', 'Limelight', 'normal');
+        doc.addFileToVFS('Gluten.ttf', LOGO_FONT);
+        doc.addFont('Gluten.ttf', 'Gluten', 'normal');
         const title = `Reporte de ${reportNames[r.type]}`;
         doc.setProperties({ title: `${title} — Hotel Oasis`, creator: 'RoomDesk' });
 
@@ -763,7 +866,7 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         let y;
 
-        const logo = (size, ty) => { doc.setFont('Limelight', 'normal'); doc.setFontSize(size); doc.setTextColor(...PDF.brand); doc.text('RoomDesk', left, ty); };
+        const logo = (size, ty) => { doc.setFont('Gluten', 'normal'); doc.setFontSize(size); doc.setTextColor(...PDF.brand); doc.text('RoomDesk', left, ty); };
         const newPage = () => {
             doc.addPage();
             logo(15, 15);
@@ -775,7 +878,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Encabezado
         fill(PDF.cream); doc.rect(0, 0, pageW, 36, 'F');
         fill(PDF.brand); doc.rect(0, 36, pageW, 1.4, 'F');
-        logo(32, 23.5);
+        logo(28, 23.5);
         font(11, PDF.ink, 'bold'); rightText('Hotel Oasis', right, 18);
         font(8.5, PDF.muted); rightText('Demo con datos de ejemplo', right, 23.5);
 
@@ -871,6 +974,253 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         return doc.output('blob');
     }
+
+    // ============================================================
+    // CUENTAS ABIERTAS Y VOUCHER DE CONSUMO
+    // ============================================================
+    const DEFAULT_RATE = 7.75; // quetzales por dólar, solo de referencia
+    let voucherSeq = 1;
+    const rate = () => { const n = parseFloat($('exchange-rate').value); return n > 0 ? n : DEFAULT_RATE; };
+    const usd = q => `US$${(q / rate()).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    // Cuentas: quien está alojado y quien sale hoy (todavía tiene que pagar).
+    const openAccounts = () => reservationsData
+        .filter(r => r.status === 'confirmed' && r.checkin <= iso(0) && iso(0) <= r.checkout)
+        .sort((a, b) => roomNumber(a).localeCompare(roomNumber(b), 'es', { numeric: true }));
+    const chargesOf = r => billingData.filter(b => b.resId === r.id).sort((a, b) => a.date.localeCompare(b.date));
+
+    function renderAccounts() {
+        const list = openAccounts();
+        $('exchange-rate').toggleAttribute('aria-invalid', !(parseFloat($('exchange-rate').value) > 0));
+        $('accounts-grid').innerHTML = list.length ? list.map(r => {
+            const charges = chargesOf(r), total = sum(charges, b => b.amount);
+            const leaving = r.checkout === iso(0);
+            return `<article class="account-card">
+                <div class="account-top">${roomChip(r)}${leaving ? badge('departure', 'Sale hoy') : badge('inhouse', 'Alojado')}</div>
+                <h4>${esc(guestOf(r).name)}</h4>
+                <p class="account-meta">${fmtDate(r.checkin)} al ${fmtDate(r.checkout)} · ${charges.length} ${charges.length === 1 ? 'consumo' : 'consumos'}</p>
+                <p class="account-total"><strong>${money(total)}</strong><span>${usd(total)}</span></p>
+                <button type="button" class="btn-secondary btn-voucher" data-res="${r.id}"${charges.length ? '' : ' disabled'}>${charges.length ? 'Imprimir voucher' : 'Sin consumos'}</button>
+            </article>`;
+        }).join('') : '<p class="account-empty">No hay huéspedes alojados hoy.</p>';
+    }
+    $('exchange-rate').addEventListener('input', renderAccounts);
+    $('accounts-grid').addEventListener('click', e => {
+        const btn = e.target.closest('.btn-voucher');
+        if (btn) printVoucher(reservationsData.find(r => r.id === btn.dataset.res));
+    });
+
+    function printVoucher(r) {
+        if (!window.jspdf) { showToast('No se pudo cargar la librería de PDF. Revisá tu conexión y recargá.', 'error'); return; }
+        const charges = chargesOf(r), total = sum(charges, b => b.amount), fx = rate();
+        const number = `V-${String(voucherSeq++).padStart(4, '0')}`;
+        const W = 80, L = 6, R = W - 6;
+        // Ticket de 80 mm de ancho, como el de una impresora térmica; el alto depende de los consumos.
+        const probe = new window.jspdf.jsPDF({ unit: 'mm', format: [W, 200] });
+        probe.setFontSize(9);
+        const lines = charges.map(b => probe.splitTextToSize(b.item, 44));
+        const H = 118 + sum(lines, l => l.length * 4 + 5);
+        const doc = new window.jspdf.jsPDF({ unit: 'mm', format: [W, H] });
+        doc.addFileToVFS('Gluten.ttf', LOGO_FONT);
+        doc.addFont('Gluten.ttf', 'Gluten', 'normal');
+        doc.setProperties({ title: `Voucher ${number} — Hab. ${roomNumber(r)}`, creator: 'RoomDesk' });
+        const ink = [36, 56, 74], muted = [94, 106, 117];
+        const t = (text, x, y, size, color = ink, style = 'normal', align = 'left') => { doc.setFont('helvetica', style); doc.setFontSize(size); doc.setTextColor(...color); doc.text(String(text), x, y, { align }); };
+        const dash = y => { doc.setDrawColor(...muted); doc.setLineWidth(.2); doc.setLineDashPattern([1, 1], 0); doc.line(L, y, R, y); doc.setLineDashPattern([], 0); };
+        const now = new Date();
+
+        doc.setFont('Gluten', 'normal'); doc.setFontSize(20); doc.setTextColor(43, 100, 136);
+        doc.text('RoomDesk', W / 2, 15, { align: 'center' });
+        t('Hotel Oasis', W / 2, 21, 9, ink, 'bold', 'center');
+        t('VOUCHER DE CONSUMO', W / 2, 27, 8, muted, 'bold', 'center');
+        dash(31);
+        let y = 37;
+        const pair = (label, value) => { t(label, L, y, 8, muted); t(value, R, y, 8.5, ink, 'bold', 'right'); y += 5; };
+        pair('Voucher', number);
+        pair('Fecha', `${fmtDate(toIso(now))} ${fmtTime(now)}`);
+        pair('Habitación', roomNumber(r));
+        pair('Estadía', `${fmtDate(r.checkin)} al ${fmtDate(r.checkout)}`);
+        t('Huésped', L, y, 8, muted); y += 4.5;
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...ink);
+        doc.splitTextToSize(guestOf(r).name || '—', R - L).forEach(l => { doc.text(l, L, y); y += 4.6; });
+        y += 1; dash(y); y += 6;
+        t('Detalle', L, y, 8, muted, 'bold'); t('Monto', R, y, 8, muted, 'bold', 'right'); y += 5;
+        charges.forEach((b, i) => {
+            t(fmtDate(b.date).slice(0, 5), L, y, 7.5, muted);
+            doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...ink);
+            lines[i].forEach((l, n) => doc.text(l, L + 10, y + n * 4));
+            t(money(b.amount), R, y, 9, ink, 'bold', 'right');
+            y += lines[i].length * 4 + 1;
+            t(b.category, L + 10, y, 7, muted);
+            y += 4;
+        });
+        dash(y); y += 7;
+        t('TOTAL', L, y, 9, ink, 'bold'); t(money(total), R, y, 13, ink, 'bold', 'right'); y += 6.5;
+        t('Equivale a', L, y, 8, muted); t(usd(total), R, y, 11, [43, 100, 136], 'bold', 'right'); y += 5;
+        t(`Tipo de cambio de referencia: Q${fx.toFixed(2)} por US$1`, L, y, 6.8, muted); y += 12;
+        doc.setDrawColor(...ink); doc.setLineWidth(.3); doc.line(L + 8, y, R - 8, y); y += 4;
+        t('Firma del huésped', W / 2, y, 7.5, muted, 'normal', 'center'); y += 8;
+        t('¡Gracias por su visita!', W / 2, y, 8.5, ink, 'bold', 'center'); y += 4.5;
+        t('Demo de RoomDesk con datos de ejemplo', W / 2, y, 6.5, muted, 'normal', 'center');
+
+        doc.autoPrint({ variant: 'non-conform' });
+        const url = doc.output('bloburl');
+        // Se abre en otra pestaña con el diálogo de impresión; si el navegador lo bloquea, se descarga.
+        if (!window.open(url, '_blank')) {
+            const a = document.createElement('a');
+            a.href = url; a.download = `voucher_${number}_hab${roomNumber(r)}.pdf`;
+            document.body.appendChild(a); a.click(); a.remove();
+        }
+        logEvent('Consumo', 'Voucher', `Voucher ${number} · Hab. ${roomNumber(r)} (${guestOf(r).name})`, `Total ${money(total)} · ${usd(total)} a Q${fx.toFixed(2)} por US$1`);
+        showToast(`Voucher ${number} listo para imprimir`);
+    }
+
+    // ============================================================
+    // FILTROS DEL HISTORIAL
+    // ============================================================
+    function renderHistoryFilters() {
+        const count = type => type === 'Todos' ? historyData.length : historyData.filter(h => h.type === type).length;
+        $('history-filters').innerHTML = ['Todos', ...LOG_TYPES].map(type =>
+            `<button type="button" class="chip${type === historyFilter ? ' active' : ''}" data-type="${type}" aria-pressed="${type === historyFilter}">${type}<span>${count(type)}</span></button>`).join('');
+    }
+    $('history-filters').addEventListener('click', e => {
+        const chip = e.target.closest('.chip');
+        if (!chip) return;
+        historyFilter = chip.dataset.type;
+        render();
+    });
+
+    // ============================================================
+    // BUSCADOR GENERAL
+    // ============================================================
+    const fold = v => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const SEARCH = [
+        ['Reservaciones', () => reservationsData, r => [guestOf(r).name, roomNumber(r), r.channel, statusNames[r.status], fmtDate(r.checkin), fmtDate(r.checkout)],
+            r => guestOf(r).name, r => `Hab. ${roomNumber(r)} · ${fmtDate(r.checkin)} al ${fmtDate(r.checkout)} · ${statusNames[r.status]}`],
+        ['Huéspedes', () => guestsData, g => [g.name, g.email, phoneOf(g), g.phone, (COUNTRIES.find(c => c[0] === g.country) || [])[1]],
+            g => g.name, g => `${g.email}${g.phone ? ' · ' + phoneOf(g) : ''}`],
+        ['Habitaciones', () => roomsData, r => [`hab ${r.number}`, r.number, r.type, roomStatus(r)],
+            r => `Habitación ${r.number}`, r => `${r.type} · ${money(r.price)} por noche · ${roomStatus(r)}`],
+        ['Consumo', () => billingData, b => [b.item, b.category, roomNumber(b), consumerOf(b), fmtDate(b.date)],
+            b => b.item, b => `Hab. ${roomNumber(b)} · ${consumerOf(b)} · ${money(b.amount)}`],
+    ];
+    // Cómo se nombra lo que hay en cada categoría, para el contador del panel.
+    const SEARCH_UNIT = { Reservaciones: ['reservación', 'reservaciones'], Huéspedes: ['registrado', 'registrados'], Habitaciones: ['habitación', 'habitaciones'], Consumo: ['consumo', 'consumos'] };
+    const searchInput = $('global-search'), searchBox = $('search-results'), searchScope = $('search-scope'), searchList = $('search-list');
+    const searchWrap = searchInput.closest('.global-search');
+    const scope = new Set(SEARCH.map(([section]) => section)); // categorías marcadas
+    let hits = [], hitIndex = -1;
+
+    // Panel: "¿Qué querés buscar?" con una casilla por categoría y cuántos datos tiene.
+    // Con texto escrito, cada casilla muestra cuántos coinciden sobre el total.
+    function runSearch() {
+        const words = fold(searchInput.value).split(/\s+/).filter(Boolean);
+        hits = []; hitIndex = -1;
+        searchInput.removeAttribute('aria-activedescendant');
+        const results = SEARCH.map(([section, list, keys, title, sub]) => {
+            const all = list();
+            const found = words.length ? all.filter(x => { const hay = fold(keys(x).join(' ')); return words.every(w => hay.includes(w)); }) : [];
+            return { section, total: all.length, found, title, sub };
+        });
+
+        const allOn = scope.size === SEARCH.length;
+        searchScope.innerHTML = `<legend>¿Qué querés buscar?</legend>
+            <div class="scope-grid">${results.map(({ section, total, found }) => {
+                const [one, many] = SEARCH_UNIT[section];
+                const count = words.length
+                    ? `<span class="scope-count${found.length ? '' : ' none'}">${found.length}<small> de ${total}</small></span>`
+                    : `<span class="scope-count">${total}<small> ${total === 1 ? one : many}</small></span>`;
+                return `<label class="scope-opt${scope.has(section) ? ' on' : ''}"><input type="checkbox" data-section="${section}"${scope.has(section) ? ' checked' : ''}><span class="scope-name">${section}</span>${count}</label>`;
+            }).join('')}</div>
+            <button type="button" class="scope-all" data-all="${allOn ? 'none' : 'all'}">${allOn ? 'Desmarcar todo' : 'Marcar todo'}</button>`;
+
+        const groups = results.filter(r => scope.has(r.section) && r.found.length).map(r => {
+            const shown = r.found.slice(0, 5).map(x => { hits.push({ section: r.section, id: x.id }); return [hits.length - 1, r.title(x), r.sub(x)]; });
+            return [r.section, shown, r.found.length - shown.length];
+        });
+        if (!scope.size) searchList.innerHTML = '<p class="search-none">Marcá al menos una opción para buscar.</p>';
+        else if (!words.length) searchList.innerHTML = '<p class="search-none">Escribí un nombre, número de habitación, correo, teléfono, país o concepto.</p>';
+        else if (!groups.length) searchList.innerHTML = `<p class="search-none">No encontré nada con “${esc(searchInput.value.trim())}” en lo que marcaste.</p>`;
+        else searchList.innerHTML = groups.map(([section, shown, more]) => `<div class="search-group" role="group" aria-label="${section}"><p>${section}</p>${shown.map(([i, title, sub]) =>
+            `<button type="button" class="search-hit" role="option" id="hit-${i}" data-i="${i}" aria-selected="false" tabindex="-1"><strong>${esc(title)}</strong><span>${esc(sub)}</span></button>`).join('')}${more ? `<p class="search-more">y ${more} más: escribí algo más preciso.</p>` : ''}</div>`).join('');
+
+        searchInput.placeholder = allOn ? 'Buscar huésped, habitación, reserva o consumo'
+            : scope.size === 1 ? `Buscar en ${[...scope][0].toLowerCase()}` : scope.size ? `Buscar en ${[...scope].map(x => x.toLowerCase()).join(', ')}` : 'Marcá qué querés buscar';
+        searchBox.hidden = false;
+        searchInput.setAttribute('aria-expanded', 'true');
+    }
+    function closeSearch() {
+        searchBox.hidden = true;
+        searchInput.setAttribute('aria-expanded', 'false');
+        searchInput.removeAttribute('aria-activedescendant');
+    }
+    function markHit(i) {
+        hitIndex = (i + hits.length) % hits.length;
+        searchList.querySelectorAll('.search-hit').forEach(b => b.setAttribute('aria-selected', String(+b.dataset.i === hitIndex)));
+        $(`hit-${hitIndex}`)?.scrollIntoView({ block: 'nearest' });
+        searchInput.setAttribute('aria-activedescendant', `hit-${hitIndex}`);
+    }
+    // Abre la sección del resultado, resalta la fila y muestra su ficha.
+    function openHit(i) {
+        const hit = hits[i];
+        if (!hit) return;
+        closeSearch();
+        searchInput.value = '';
+        searchInput.blur();
+        [...navButtons].find(b => b.querySelector('span').textContent.trim() === hit.section)?.click();
+        const row = tableBody.querySelector(`tr[data-record-id="${hit.id}"]`);
+        if (row) {
+            row.classList.remove('row-flash'); void row.offsetWidth; row.classList.add('row-flash');
+            row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+        openDetail(findRecord(hit.id));
+    }
+    searchInput.addEventListener('input', runSearch);
+    searchInput.addEventListener('focus', runSearch);
+    searchInput.addEventListener('click', () => { if (searchBox.hidden) runSearch(); });
+    searchInput.addEventListener('keydown', e => {
+        if (e.key === 'ArrowDown' && hits.length) { e.preventDefault(); markHit(hitIndex + 1); }
+        else if (e.key === 'ArrowUp' && hits.length) { e.preventDefault(); markHit(hitIndex - 1); }
+        else if (e.key === 'Enter') { e.preventDefault(); if (hits.length) openHit(hitIndex >= 0 ? hitIndex : 0); }
+    });
+    // Escape cierra el panel desde el campo o desde las casillas.
+    searchWrap.addEventListener('keydown', e => {
+        if (e.key !== 'Escape') return;
+        e.stopPropagation();
+        if (searchBox.hidden) searchInput.blur();
+        else { closeSearch(); searchInput.focus(); }
+    });
+    searchScope.addEventListener('change', e => {
+        const box = e.target.closest('input[data-section]');
+        if (!box) return;
+        if (box.checked) scope.add(box.dataset.section); else scope.delete(box.dataset.section);
+        const keyboard = box.matches(':focus-visible');
+        runSearch();
+        // Con mouse se vuelve al campo para seguir escribiendo; con teclado se queda en la casilla.
+        if (keyboard) searchScope.querySelector(`input[data-section="${box.dataset.section}"]`)?.focus();
+        else searchInput.focus({ preventScroll: true });
+    });
+    searchScope.addEventListener('click', e => {
+        const all = e.target.closest('.scope-all');
+        if (!all) return;
+        SEARCH.forEach(([section]) => all.dataset.all === 'all' ? scope.add(section) : scope.delete(section));
+        runSearch();
+        searchInput.focus({ preventScroll: true });
+    });
+    searchList.addEventListener('mousedown', e => e.preventDefault()); // no perder el foco antes del clic
+    searchList.addEventListener('click', e => { const b = e.target.closest('.search-hit'); if (b) openHit(+b.dataset.i); });
+    // Se cierra solo cuando el foco sale del buscador entero (no al tocar una casilla).
+    searchWrap.addEventListener('focusout', e => { if (!searchWrap.contains(e.relatedTarget)) setTimeout(() => { if (!searchWrap.contains(document.activeElement)) closeSearch(); }, 0); });
+    document.addEventListener('pointerdown', e => { if (!searchBox.hidden && !searchWrap.contains(e.target)) closeSearch(); });
+    // Atajo: "/" o Ctrl+K enfocan el buscador.
+    document.addEventListener('keydown', e => {
+        const typing = e.target.closest('input, select, textarea, [contenteditable]');
+        if ((e.key === '/' && !typing) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
+            if (crudModal.classList.contains('open') || closeConfirm) return;
+            e.preventDefault();
+            searchInput.focus();
+            searchInput.select();
+        }
+    });
 
     let savedReports = [];
     function download(report) {

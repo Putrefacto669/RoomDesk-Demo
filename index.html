@@ -9,7 +9,8 @@
   <title>RoomDesk — Demo</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=Limelight&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=Gluten:wght@800;900&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" href="img/favicon.png">
   <link rel="stylesheet" href="login.css">
 
   <!-- GSAP 3 - Versión actualizada -->
@@ -61,6 +62,7 @@
 
         <!-- Brand -->
         <div class="lp-brand">
+          <img class="lp-brand-icon" src="img/roomdesk-emblema.webp" alt="" width="200" height="225">
           <span class="lp-brand-name">RoomDesk</span>
         </div>
 
@@ -130,6 +132,12 @@
     <!-- Formulario de login sin lógica inline -->
     <form id="loginForm" novalidate>
       <div class="wrapper-inner" style="width: 100%;">
+
+        <!-- Logo para celular (ahí el panel izquierdo no se muestra) -->
+        <div class="form-brand" aria-hidden="true">
+          <img src="img/roomdesk-emblema.webp" alt="" width="200" height="225">
+          <span>RoomDesk</span>
+        </div>
 
         <!-- Contenedor del avatar SVG -->
         <div class="svgContainer">

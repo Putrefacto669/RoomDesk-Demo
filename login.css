@@ -36,7 +36,7 @@
   --error-color: #eb9a90;
   --error-glow: rgba(235, 154, 144, 0.3);
 
-  --font-logo: 'Limelight', 'Sora', serif;
+  --font-logo: 'Gluten', 'Sora', sans-serif;
   --brand: #86b3cf;
   --success: #9cc9a0;
   --panel-bg: #1d2c38;
@@ -244,29 +244,20 @@ body:not(.light-mode) .moon-icon {
 .lp-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .lp-brand-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #3a779e 0%, #86b3cf 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
+  width: auto;
+  height: 58px;
   flex-shrink: 0;
-  box-shadow: 0 4px 14px rgba(134, 179, 207, 0.4);
-}
-
-.lp-brand-icon svg {
-  width: 20px;
-  height: 20px;
+  filter: drop-shadow(0 4px 10px rgba(36, 56, 74, 0.25));
 }
 
 .lp-brand-name {
-  font-size: 2.35rem;
-  font-weight: 400;
+  font-size: 2rem;
+  font-weight: 900;
   line-height: 1.1;
   color: var(--brand);
   font-family: var(--font-logo);
@@ -763,4 +754,12 @@ body.light-mode .toggle-password:hover {
 @media (max-height: 640px) and (min-width: 480px) {
   html, body { overflow-y: auto; }
   body { align-items: flex-start; padding-block: 16px; }
+}
+
+/* Logo arriba del yeti, solo en celular */
+.form-brand { display: none; }
+@media (max-width: 479px) {
+  .form-brand { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 1.4em; }
+  .form-brand img { height: 46px; width: auto; filter: drop-shadow(0 3px 8px rgba(36, 56, 74, 0.25)); }
+  .form-brand span { font: 900 1.9rem/1.1 var(--font-logo); color: var(--brand); }
 }
