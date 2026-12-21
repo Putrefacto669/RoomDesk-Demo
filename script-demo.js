@@ -789,8 +789,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 `<div class="form-row phone-row">${select('input-guest-country', 'País', COUNTRIES.map(([c, n, d]) => [c, `${n} (${d})`]), v.country || 'GT')}${input('input-guest-phone', 'Teléfono (opcional)', 'tel', v.phone, 'inputmode="tel" autocomplete="tel-national" placeholder="5555 1234"')}</div>`,
             Habitaciones: () =>
                 row(input('input-room-number', 'Número', 'text', v.number), select('input-room-type', 'Tipo', same(['Doble', 'Triple', 'Cuádruple', 'Quíntuple', 'Suite', 'Semi', 'Dorm']), v.type)) +
-                row(input('input-room-price', 'Precio/Noche (Q)', 'number', v.price, priceAttrs), select('input-room-status', 'Estado', [['Disponible', 'En servicio'], ['Mantenimiento', 'Mantenimiento']], v.status)) +
-                select('input-room-clean', 'Limpieza', [['1', 'Limpia'], ['0', 'Sucia']], v.clean === false ? '0' : '1'),
+                // Un solo campo para el estado: lista, por limpiar o fuera de servicio.
+                row(input('input-room-price', 'Precio/Noche (Q)', 'number', v.price, priceAttrs),
+                    select('input-room-state', 'Estado de la habitación', [['limpia', 'Limpia'], ['sucia', 'Sucia'], ['mantenimiento', 'En mantenimiento']],
+                        v.status === 'Mantenimiento' ? 'mantenimiento' : v.clean === false ? 'sucia' : 'limpia')),
             'Config. Canal': () =>
                 row(input('input-channel-name', 'Nombre', 'text', v.name), select('input-channel-active', 'Estado', [['1', 'Activo'], ['0', 'Inactivo']], v.active === false ? '0' : '1')),
             Consumo: () =>
@@ -818,7 +820,8 @@ document.addEventListener('DOMContentLoaded', () => {
         let data;
 
         if (kind() === 'Habitaciones') {
-            data = { number: val('input-room-number'), type: val('input-room-type'), price: num('input-room-price'), status: val('input-room-status'), clean: val('input-room-clean') === '1' };
+            const state = val('input-room-state');
+            data = { number: val('input-room-number'), type: val('input-room-type'), price: num('input-room-price'), status: state === 'mantenimiento' ? 'Mantenimiento' : 'Disponible', clean: state === 'limpia' };
             need('input-room-number', 'Ingrese el número de habitación.');
             positive('input-room-price');
             if (roomsData.some(r => r.id !== id && r.number.toLowerCase() === data.number.toLowerCase())) errors['input-room-number'] = 'Ya existe una habitación con ese número.';
