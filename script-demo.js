@@ -25,12 +25,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
     // ============================================================
-    // 2. DATOS DE EJEMPLO — Hotel Ejemplo
+    // 2. DATOS DE EJEMPLO
     // ============================================================
+    // Los hoteles de ejemplo vienen de hoteles.js, el mismo archivo del motor de reservas
+    // (Booking-Roomdesk). Si no carga, la demo usa los datos de Hotel Ejemplo de abajo.
+    const HOTELS = window.RD_HOTELS || null;
+    const PANEL_HOTEL_KEY = 'roomdesk_panel_hotel';
+    const readPref = () => { try { return localStorage.getItem(PANEL_HOTEL_KEY); } catch (e) { return null; } };
+    const HOTEL = HOTELS ? HOTELS.pick(readPref()) : null;
+    const HOTEL_ID = HOTEL ? HOTEL.id : 'hotel-ejemplo';
+    const HOTEL_NAME = HOTEL ? HOTEL.name : 'Hotel Ejemplo';
 
     // status: 'Disponible' o 'Mantenimiento'. "Ocupada" se calcula según las reservas.
     // clean: limpieza de la habitación (housekeeping), independiente de la ocupación.
-    let roomsData = [
+    let roomsData = HOTEL ? HOTEL.rooms.map(r => ({ ...r })) : [
         { id: 'r1', number: '101', type: 'Doble', price: 250, status: 'Disponible', clean: true },
         { id: 'r2', number: '102', type: 'Doble', price: 250, status: 'Disponible', clean: false },
         { id: 'r3', number: '103', type: 'Doble', price: 250, status: 'Disponible', clean: true },
@@ -61,7 +69,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const dialOf = code => (COUNTRIES.find(c => c[0] === code) || COUNTRIES[0])[2];
     const phoneOf = g => g && g.phone ? `${dialOf(g.country)} ${g.phone}` : '';
 
-    let guestsData = [
+    let guestsData = HOTEL ? HOTEL.guests.map(g => ({ ...g })) : [
         { id: 'g1', name: 'Edgar Josue López Urbina', email: 'josue.lopez@example.com', country: 'GT', phone: '5555 1234', docType: 'DPI', doc: '2456 78123 0101' },
         { id: 'g2', name: 'María Fernanda Castillo', email: 'maria.castillo@example.com', country: 'GT', phone: '5555 5678', docType: 'DPI', doc: '3012 45678 0101' },
         { id: 'g3', name: 'Carlos Ramírez', email: 'carlos.ramirez@example.com', country: 'MX', phone: '55 1234 9012', docType: 'Pasaporte', doc: 'G12345678' },
@@ -71,7 +79,9 @@ document.addEventListener('DOMContentLoaded', () => {
     ];
 
     // Huésped y habitación van por id: así cualquier edición se refleja en todos lados.
-    let reservationsData = [
+    let reservationsData = HOTEL
+        ? HOTEL.reservations.map(([id, guestId, roomId, price, a, b, channel, status]) => ({ id, guestId, roomId, price, checkin: iso(a), checkout: iso(b), channel, status }))
+        : [
         { id: 'res1', guestId: 'g1', roomId: 'r1', price: 250, checkin: iso(0), checkout: iso(3), channel: 'Directo Web', status: 'confirmed' },
         { id: 'res2', guestId: 'g2', roomId: 'r4', price: 340, checkin: iso(-2), checkout: iso(0), channel: 'Booking.com', status: 'confirmed' },
         { id: 'res3', guestId: 'g3', roomId: 'r7', price: 420, checkin: iso(-1), checkout: iso(2), channel: 'Airbnb', status: 'confirmed' },
@@ -80,7 +90,9 @@ document.addEventListener('DOMContentLoaded', () => {
         { id: 'res6', guestId: 'g6', roomId: 'r8', price: 580, checkin: iso(7), checkout: iso(10), channel: 'Directo Web', status: 'confirmed' },
     ];
 
-    let billingData = [
+    let billingData = HOTEL
+        ? HOTEL.consumptions.map(([id, resId, item, category, amount, day]) => ({ id, resId, roomId: reservationsData.find(r => r.id === resId)?.roomId, item, category, amount, date: iso(day) }))
+        : [
         { id: 'c1', resId: 'res1', roomId: 'r1', item: 'Cerveza Gallo x4', category: 'Minibar', amount: 80, date: iso(0) },
         { id: 'c2', resId: 'res2', roomId: 'r4', item: 'Desayuno Continental', category: 'Restaurante', amount: 150, date: iso(-1) },
         { id: 'c3', resId: 'res3', roomId: 'r7', item: 'Tour Volcán Pacaya', category: 'Actividades', amount: 320, date: iso(-1) },
@@ -134,8 +146,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const kind = () => ({ Dashboard: 'Reservaciones', Reportes: 'Config. Canal' }[currentSection] || currentSection);
 
     document.querySelectorAll('.user-name').forEach(el => el.textContent = 'admin');
-    document.querySelectorAll('.user-role').forEach(el => el.textContent = 'Hotel Ejemplo');
+    document.querySelectorAll('.user-role').forEach(el => el.textContent = HOTEL_NAME);
+    document.title = `RoomDesk — Versión de prueba (${HOTEL_NAME})`;
     $('crud-title').textContent = 'Bienvenido, admin';
+
+    // Selector de hotel: cada hotel tiene sus habitaciones, reservas y reservas web.
+    const hotelSwitch = $('hotel-switch');
+    if (HOTELS && hotelSwitch) {
+        hotelSwitch.innerHTML = HOTELS.HOTELS.map(h => `<option value="${h.id}"${h.id === HOTEL_ID ? ' selected' : ''}>${esc(h.name)} · ${esc(h.short)}</option>`).join('');
+        hotelSwitch.closest('.hotel-switch').hidden = false;
+        hotelSwitch.addEventListener('change', async () => {
+            const to = HOTELS.pick(hotelSwitch.value);
+            if (!await confirmAction(`Se abre ${to.name}. Los cambios que hizo en este hotel se pierden (las reservas web quedan guardadas).`, { title: '¿Cambiar de hotel?', okText: 'Cambiar' })) { hotelSwitch.value = HOTEL_ID; return; }
+            try { localStorage.setItem(PANEL_HOTEL_KEY, to.id); } catch (e) { }
+            location.reload();
+        });
+    }
 
     $('logout-btn').addEventListener('click', async () => {
         if (!await confirmAction('Los cambios que hizo en la demo se van a perder.', { title: '¿Cerrar sesión?', okText: 'Cerrar sesión' })) return;
@@ -319,7 +345,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // el huésped lo ve al consultar su reserva.
     // ============================================================
     const WEB_KEY = 'roomdesk_reservas_web';
-    const readWeb = () => { try { const v = JSON.parse(localStorage.getItem(WEB_KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+    const readAll = () => { try { const v = JSON.parse(localStorage.getItem(WEB_KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+    // Las reservas viejas, de antes de que hubiera varios hoteles, son de Hotel Ejemplo.
+    const ofHotel = b => (b.hotel || 'hotel-ejemplo') === HOTEL_ID;
+    const readWeb = () => readAll().filter(ofHotel);
     const webPay = b => b.paid ? 'pagada en línea (prueba)' : 'paga al llegar';
     function addWeb(b) {
         if (!roomsData.some(r => r.id === b.roomId) || reservationsData.some(r => r.webCode === b.code)) return null;
@@ -337,9 +366,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     // Lo que cambia en el panel (estado, fechas, habitación) vuelve al motor.
     function syncWeb() {
-        const list = readWeb();
+        const list = readAll();
         let changed = false;
         list.forEach(b => {
+            if (!ofHotel(b)) return;
             const r = reservationsData.find(x => x.webCode === b.code);
             const upd = r
                 ? { status: r.status, checkin: r.checkin, checkout: r.checkout, roomId: r.roomId, roomNumber: roomNumber(r), total: stayTotal(r) }
@@ -1013,7 +1043,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function makePdf(r) {
         const doc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
         const title = `Reporte de ${reportNames[r.type]}`;
-        doc.setProperties({ title: `${title} — Hotel Ejemplo`, creator: 'RoomDesk' });
+        doc.setProperties({ title: `${title} — ${HOTEL_NAME}`, creator: 'RoomDesk' });
 
         const pageW = 210, left = 16, width = 178, right = left + width, bottom = 274;
         const fill = c => doc.setFillColor(...c);
@@ -1041,7 +1071,7 @@ document.addEventListener('DOMContentLoaded', () => {
         fill(PDF.cream); doc.rect(0, 0, pageW, 36, 'F');
         fill(PDF.brand); doc.rect(0, 36, pageW, 1.4, 'F');
         logo(28, 23.5);
-        font(11, PDF.ink, 'bold'); rightText('Hotel Ejemplo', right, 18);
+        font(11, PDF.ink, 'bold'); rightText(HOTEL_NAME, right, 18);
         font(8.5, PDF.muted); rightText('Demo con datos de ejemplo', right, 23.5);
 
         font(21, PDF.ink, 'bold'); doc.text(title, left, 53);
@@ -1189,7 +1219,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const now = new Date();
 
         pdfLogo(doc, 20, W / 2, 15, 'center', PDF.blue);
-        t('Hotel Ejemplo', W / 2, 21, 9, ink, 'bold', 'center');
+        t(HOTEL_NAME, W / 2, 21, 9, ink, 'bold', 'center');
         t('VOUCHER DE CONSUMO', W / 2, 27, 8, muted, 'bold', 'center');
         dash(31);
         let y = 37;

@@ -2631,3 +2631,8 @@ tr.row-flash td { animation: row-flash 2.4s ease-out; }
     .hk-toggle { font-size: 0; gap: 0; padding: 3px; }
 }
 .gantt-room-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+
+/* Selector de hotel (hoteles de ejemplo compartidos con el motor de reservas) */
+.hotel-switch { display: grid; gap: 4px; margin: 0 4px 14px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-sub); }
+.hotel-switch[hidden] { display: none; }
+.hotel-switch select { width: 100%; min-height: 40px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--divider); background: var(--input-bg); color: var(--text-main); font: 600 13px/1.2 Inter, sans-serif; text-transform: none; letter-spacing: 0; cursor: pointer; }

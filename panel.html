@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="icon" type="image/png" href="img/favicon.png">
-    <link rel="stylesheet" href="dashboardstyle.css?v=3">
+    <link rel="stylesheet" href="dashboardstyle.css?v=4">
     <script>
         // Sin sesión de demo se vuelve al login. Es solo una muestra: no protege datos reales.
         (function () {
@@ -69,6 +69,8 @@
                     </svg>
                 </button>
             </div>
+
+            <label class="hotel-switch" hidden><span>Hotel</span><select id="hotel-switch"></select></label>
 
             <nav class="liquid-nav" id="nav" aria-label="Navegación principal">
 
@@ -478,7 +480,8 @@
 
     <!-- Scripts -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="script-demo.js?v=5"></script>
+    <script src="../Booking-Roomdesk/hoteles.js?v=1"></script>
+    <script src="script-demo.js?v=6"></script>
 
     <script>
         // ============================================================
