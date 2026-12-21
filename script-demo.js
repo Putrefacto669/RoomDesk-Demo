@@ -288,7 +288,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const LOG_TYPE = { Reservaciones: 'Reservaciones', Huéspedes: 'Huéspedes', Habitaciones: 'Habitaciones', Consumo: 'Consumo', 'Config. Canal': 'Canales' };
     const LOG_TYPES = ['Huéspedes', 'Reservaciones', 'Habitaciones', 'Consumo', 'Canales', 'Usuarios'];
     const ACTION_BADGE = { Alta: 'arrival', Edición: 'channel', Baja: 'departure', Voucher: 'pending', Ingreso: 'arrival', Salida: 'departure' };
-    const roomStateName = s => s === 'Mantenimiento' ? 'Mantenimiento' : 'En servicio';
+    const roomStateName = s => s === 'Mantenimiento' ? 'En mantenimiento' : 'Disponible';
     const docOf = g => g.doc ? `${g.docType || 'Documento'} · ${g.doc}` : '—';
     const roomInfo = r => (HOTEL ? HOTELS.typeOf(HOTEL, r.type) : { name: r.type, cap: '', beds: '', size: '', perks: [], blurb: '' });
     const roomPhoto = (r, w = 330) => { const t = roomInfo(r); return HOTEL && t.photo ? HOTELS.photo(t.photo, w) : null; };
@@ -304,7 +304,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const DIFF = {
         Reservaciones: [['Huésped', r => guestOf(r).name], ['Habitación', roomNumber], ['Entrada', r => fmtDate(r.checkin)], ['Salida', r => fmtDate(r.checkout)], ['Tarifa', r => money(r.price)], ['Canal', r => r.channel], ['Estado', r => statusNames[r.status]]],
         Huéspedes: [['Nombre', g => g.name], ['Documento', docOf], ['Correo', g => g.email], ['Teléfono', g => phoneOf(g) || '—']],
-        Habitaciones: [['Número', r => r.number], ['Tipo', r => r.type], ['Tarifa', r => money(r.price)], ['Estado', r => roomStateName(r.status)], ['Limpieza', cleanLabel]],
+        Habitaciones: [['Número', r => r.number], ['Tipo', r => r.type], ['Tarifa', r => money(r.price)], ['Estado de la habitación', r => roomStateName(r.status)], ['Limpieza de la habitación', cleanLabel]],
         Consumo: [['Estadía', b => `Hab. ${roomNumber(b)} (${consumerOf(b)})`], ['Concepto', b => b.item], ['Categoría', b => b.category], ['Monto', b => money(b.amount)], ['Fecha', b => fmtDate(b.date)]],
         'Config. Canal': [['Nombre', c => c.name], ['Estado', c => c.active ? 'Activo' : 'Inactivo']],
     };
@@ -418,7 +418,7 @@ document.addEventListener('DOMContentLoaded', () => {
         Habitaciones: {
             subtitle: 'Inventario, tarifas y disponibilidad.',
             empty: 'No hay habitaciones registradas.',
-            head: ['Habitación', 'Como la ve el huésped', 'Precio Base', 'Estado Actual', 'Limpieza', 'Acciones'],
+            head: ['Habitación', 'Como la ve el huésped', 'Precio Base', 'Estado de la habitación', 'Limpieza de la habitación', 'Acciones'],
             rows: () => roomsData.map(r => [r.id, `<td><span class="room-cell">${roomPhoto(r) ? `<img class="room-thumb" src="${esc(roomPhoto(r).src)}" alt="" loading="lazy">` : ''}<strong>${esc(r.number)}</strong></span></td><td><strong>${esc(roomInfo(r).name)}</strong><span class="cell-subtext">${esc(r.type)} · ${esc(capText(roomInfo(r)))}</span></td><td><strong>${money(r.price)}</strong><span class="cell-subtext">por noche</span></td><td>${roomBadge(r)}</td><td>${cleanBadge(r)}</td>${actions(r.id)}`]),
         },
         Consumo: {
@@ -745,7 +745,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     item('Tamaño', esc(t.size || '—')) + item('Precio por Noche', money(r.price) + (t.perBed ? ' por cama' : '')) +
                     (t.perks && t.perks.length ? item('Comodidades', t.perks.map(x => `<span class="perk">${esc(x)}</span>`).join(' '), true) : '') +
                     (t.blurb ? item('Descripción', esc(t.blurb), true) : '') +
-                    item('Estado Actual', roomBadge(r)) + item('Limpieza', cleanBadge(r)) +
+                    item('Estado de la habitación', roomBadge(r)) + item('Limpieza de la habitación', cleanBadge(r)) +
                     (HOTEL ? item('En RoomBooking', `<a href="../Booking-Roomdesk/?hotel=${esc(HOTEL_ID)}" target="_blank" rel="noopener">Ver cómo la ve el huésped</a>`, true) : '')];
             },
             'Config. Canal': () => ['Ficha del Canal',
@@ -789,10 +789,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 `<div class="form-row phone-row">${select('input-guest-country', 'País', COUNTRIES.map(([c, n, d]) => [c, `${n} (${d})`]), v.country || 'GT')}${input('input-guest-phone', 'Teléfono (opcional)', 'tel', v.phone, 'inputmode="tel" autocomplete="tel-national" placeholder="5555 1234"')}</div>`,
             Habitaciones: () =>
                 row(input('input-room-number', 'Número', 'text', v.number), select('input-room-type', 'Tipo', same(['Doble', 'Triple', 'Cuádruple', 'Quíntuple', 'Suite', 'Semi', 'Dorm']), v.type)) +
-                // Un solo campo para el estado: lista, por limpiar o fuera de servicio.
-                row(input('input-room-price', 'Precio/Noche (Q)', 'number', v.price, priceAttrs),
-                    select('input-room-state', 'Estado de la habitación', [['limpia', 'Limpia'], ['sucia', 'Sucia'], ['mantenimiento', 'En mantenimiento']],
-                        v.status === 'Mantenimiento' ? 'mantenimiento' : v.clean === false ? 'sucia' : 'limpia')),
+                input('input-room-price', 'Precio/Noche (Q)', 'number', v.price, priceAttrs) +
+                // Dos cosas distintas: si se puede ocupar y si está limpia.
+                row(select('input-room-status', 'Estado de la habitación', [['Disponible', 'Disponible'], ['Mantenimiento', 'En mantenimiento']], v.status === 'Mantenimiento' ? 'Mantenimiento' : 'Disponible'),
+                    select('input-room-clean', 'Limpieza de la habitación', [['1', 'Limpia'], ['0', 'Sucia']], v.clean === false ? '0' : '1')) +
+                '<p class="field-hint">"Ocupada" no se elige: sale sola cuando hay un huésped alojado. En mantenimiento la habitación no se puede reservar.</p>',
             'Config. Canal': () =>
                 row(input('input-channel-name', 'Nombre', 'text', v.name), select('input-channel-active', 'Estado', [['1', 'Activo'], ['0', 'Inactivo']], v.active === false ? '0' : '1')),
             Consumo: () =>
@@ -820,8 +821,7 @@ document.addEventListener('DOMContentLoaded', () => {
         let data;
 
         if (kind() === 'Habitaciones') {
-            const state = val('input-room-state');
-            data = { number: val('input-room-number'), type: val('input-room-type'), price: num('input-room-price'), status: state === 'mantenimiento' ? 'Mantenimiento' : 'Disponible', clean: state === 'limpia' };
+            data = { number: val('input-room-number'), type: val('input-room-type'), price: num('input-room-price'), status: val('input-room-status'), clean: val('input-room-clean') === '1' };
             need('input-room-number', 'Ingrese el número de habitación.');
             positive('input-room-price');
             if (roomsData.some(r => r.id !== id && r.number.toLowerCase() === data.number.toLowerCase())) errors['input-room-number'] = 'Ya existe una habitación con ese número.';
