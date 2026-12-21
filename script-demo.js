@@ -312,6 +312,61 @@ document.addEventListener('DOMContentLoaded', () => {
     // Ningún movimiento de ejemplo puede quedar en el futuro (por ejemplo, si se abre la demo temprano).
     historyData.forEach((h, i) => { if (h.at > new Date()) h.at = new Date(Date.now() - (historyData.length - i) * 6 * 60000); });
 
+    // ============================================================
+    // RESERVAS WEB — las del motor de reservas (Booking-Roomdesk)
+    // Viven en el mismo sitio, así que se comparten por localStorage:
+    // el huésped reserva allá, aparece acá; si acá se confirma o cancela,
+    // el huésped lo ve al consultar su reserva.
+    // ============================================================
+    const WEB_KEY = 'roomdesk_reservas_web';
+    const readWeb = () => { try { const v = JSON.parse(localStorage.getItem(WEB_KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+    const webPay = b => b.paid ? 'pagada en línea (prueba)' : 'paga al llegar';
+    function addWeb(b) {
+        if (!roomsData.some(r => r.id === b.roomId) || reservationsData.some(r => r.webCode === b.code)) return null;
+        const gid = 'gw-' + b.code, g = b.guest || {};
+        guestsData.push({ id: gid, name: g.name || 'Huésped web', email: g.email || '', country: g.country || 'GT', phone: g.phone || '', docType: g.docType, doc: g.doc || '' });
+        const n = Math.max(1, daysBetween(b.checkin, b.checkout));
+        // En dormitorios el precio de la noche incluye todas las camas reservadas.
+        const r = { id: 'web-' + b.code, webCode: b.code, guestId: gid, roomId: b.roomId, price: Math.round(b.total / n * 100) / 100, checkin: b.checkin, checkout: b.checkout, channel: 'Directo Web', status: b.status };
+        reservationsData.push(r);
+        return r;
+    }
+    readWeb().forEach(b => {
+        const r = addWeb(b);
+        if (r) logEvent('Reservaciones', 'Alta', DESCRIBE.Reservaciones(r), `Reserva web ${b.code} · ${webPay(b)}`, new Date(b.createdAt || Date.now()));
+    });
+    // Lo que cambia en el panel (estado, fechas, habitación) vuelve al motor.
+    function syncWeb() {
+        const list = readWeb();
+        let changed = false;
+        list.forEach(b => {
+            const r = reservationsData.find(x => x.webCode === b.code);
+            const upd = r
+                ? { status: r.status, checkin: r.checkin, checkout: r.checkout, roomId: r.roomId, roomNumber: roomNumber(r), total: stayTotal(r) }
+                : { status: 'cancelled' }; // la borraron en el panel
+            if (Object.keys(upd).some(k => b[k] !== upd[k])) { Object.assign(b, upd, { updatedAt: new Date().toISOString() }); changed = true; }
+        });
+        if (changed) try { localStorage.setItem(WEB_KEY, JSON.stringify(list)); } catch (e) { }
+    }
+    // Si el huésped reserva o cancela con el panel abierto en otra pestaña, se ve al instante.
+    window.addEventListener('storage', e => {
+        if (e.key !== WEB_KEY) return;
+        readWeb().forEach(b => {
+            const r = reservationsData.find(x => x.webCode === b.code);
+            if (!r) {
+                const nr = addWeb(b);
+                if (!nr) return;
+                logEvent('Reservaciones', 'Alta', DESCRIBE.Reservaciones(nr), `Reserva web ${b.code} · ${webPay(b)}`);
+                showToast(`Nueva reserva web: ${b.guest?.name || 'huésped'} · Hab. ${roomNumber(nr)}`, 'info', 5000);
+            } else if (b.status === 'cancelled' && r.status !== 'cancelled') {
+                r.status = 'cancelled';
+                logEvent('Reservaciones', 'Edición', DESCRIBE.Reservaciones(r), 'Estado: cancelada por el huésped desde la web');
+                showToast(`${guestOf(r).name} canceló su reserva web (Hab. ${roomNumber(r)}).`, 'warning', 5000);
+            }
+        });
+        render();
+    });
+
     const fmtTime = d => d.toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' }).replace(/\s/g, ' ');
     const fmtStamp = d => fmtDate(toIso(d));
 
@@ -366,6 +421,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     function render() {
+        syncWeb();
         const isDashboard = currentSection === 'Dashboard';
         const isReports = currentSection === 'Reportes';
         const s = sections[currentSection];
@@ -1379,4 +1435,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // ============================================================
     renderSavedReports();
     render();
+    const webPending = reservationsData.filter(r => r.webCode && r.status === 'pending').length;
+    if (webPending) setTimeout(() => showToast(`Tenés ${webPending} ${webPending === 1 ? 'reserva web pendiente' : 'reservas web pendientes'} de confirmar.`, 'info', 5000), 900);
 });
