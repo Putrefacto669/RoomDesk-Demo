@@ -84,12 +84,12 @@ document.addEventListener('DOMContentLoaded', () => {
     let reservationsData = HOTEL
         ? HOTEL.reservations.map(([id, guestId, roomId, price, a, b, channel, status]) => ({ id, guestId, roomId, price, checkin: iso(a), checkout: iso(b), channel, status }))
         : [
-        { id: 'res1', guestId: 'g1', roomId: 'r1', price: 250, checkin: iso(0), checkout: iso(3), channel: 'Directo Web', status: 'confirmed' },
+        { id: 'res1', guestId: 'g1', roomId: 'r1', price: 250, checkin: iso(0), checkout: iso(3), channel: 'RoomBooking', status: 'confirmed' },
         { id: 'res2', guestId: 'g2', roomId: 'r4', price: 340, checkin: iso(-2), checkout: iso(0), channel: 'Booking.com', status: 'confirmed' },
         { id: 'res3', guestId: 'g3', roomId: 'r7', price: 420, checkin: iso(-1), checkout: iso(2), channel: 'Airbnb', status: 'confirmed' },
-        { id: 'res4', guestId: 'g4', roomId: 'r10', price: 95, checkin: iso(0), checkout: iso(1), channel: 'Directo Web', status: 'confirmed' },
+        { id: 'res4', guestId: 'g4', roomId: 'r10', price: 95, checkin: iso(0), checkout: iso(1), channel: 'RoomBooking', status: 'confirmed' },
         { id: 'res5', guestId: 'g5', roomId: 'r3', price: 250, checkin: iso(4), checkout: iso(6), channel: 'Booking.com', status: 'pending' },
-        { id: 'res6', guestId: 'g6', roomId: 'r8', price: 580, checkin: iso(7), checkout: iso(10), channel: 'Directo Web', status: 'confirmed' },
+        { id: 'res6', guestId: 'g6', roomId: 'r8', price: 580, checkin: iso(7), checkout: iso(10), channel: 'RoomBooking', status: 'confirmed' },
     ];
 
     let billingData = HOTEL
@@ -102,7 +102,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ];
 
     let channelsData = [
-        { id: 'ch1', name: 'Directo Web', active: true },
+        { id: 'ch1', name: 'RoomBooking', active: true },
         { id: 'ch2', name: 'Booking.com', active: true },
         { id: 'ch3', name: 'Airbnb', active: true },
     ];
@@ -345,7 +345,7 @@ document.addEventListener('DOMContentLoaded', () => {
         guestsData.push({ id: gid, name: g.name || 'Huésped web', gender: g.gender || '', email: g.email || '', country: g.country || 'GT', phone: g.phone || '', docType: g.docType, doc: g.doc || '' });
         const n = Math.max(1, daysBetween(b.checkin, b.checkout));
         // En dormitorios el precio de la noche incluye todas las camas reservadas.
-        const r = { id: 'web-' + b.code, webCode: b.code, guestId: gid, roomId: b.roomId, price: Math.round(b.total / n * 100) / 100, checkin: b.checkin, checkout: b.checkout, channel: 'Directo Web', status: b.status };
+        const r = { id: 'web-' + b.code, webCode: b.code, guestId: gid, roomId: b.roomId, price: Math.round(b.total / n * 100) / 100, checkin: b.checkin, checkout: b.checkout, channel: 'RoomBooking', status: b.status };
         reservationsData.push(r);
         return r;
     }
@@ -723,7 +723,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 item('Huésped', esc(guestOf(r).name), true) + item('Habitación', esc(roomNumber(r))) + item('Estado', statusBadge(r.status)) +
                 item('Check-In', fmtDate(r.checkin)) + item('Check-Out', fmtDate(r.checkout)) +
                 item('Tarifa por Noche', money(r.price)) + item(`Total (${nights(r)} ${nights(r) === 1 ? 'noche' : 'noches'})`, `<strong>${money(stayTotal(r))}</strong>`) +
-                item('Canal', esc(r.channel)) + item('Teléfono', esc(phoneOf(guestOf(r)) || '—')) + item('Correo', esc(guestOf(r).email), true)],
+                item('Canal', esc(r.channel)) + (r.webCode ? item('Código RoomBooking', `<strong>${esc(r.webCode)}</strong>`) : '') + item('Teléfono', esc(phoneOf(guestOf(r)) || '—')) + item('Correo', esc(guestOf(r).email), true)],
             Huéspedes: () => {
                 const stays = reservationsData.filter(x => x.guestId === r.id);
                 return ['Ficha del Huésped',
