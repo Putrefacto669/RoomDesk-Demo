@@ -62,12 +62,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const phoneOf = g => g && g.phone ? `${dialOf(g.country)} ${g.phone}` : '';
 
     let guestsData = [
-        { id: 'g1', name: 'Edgar Josue López Urbina', email: 'josue.lopez@example.com', country: 'GT', phone: '5555 1234' },
-        { id: 'g2', name: 'María Fernanda Castillo', email: 'maria.castillo@example.com', country: 'GT', phone: '5555 5678' },
-        { id: 'g3', name: 'Carlos Ramírez', email: 'carlos.ramirez@example.com', country: 'MX', phone: '55 1234 9012' },
-        { id: 'g4', name: 'Ana Sofía Morales', email: 'ana.morales@example.com', country: 'SV', phone: '7555 3456' },
-        { id: 'g5', name: 'Luis Fernando Gómez', email: 'luis.gomez@example.com', country: 'GT', phone: '5555 7890' },
-        { id: 'g6', name: 'Paola Hernández', email: 'paola.hernandez@example.com', country: 'US', phone: '305 555 0199' },
+        { id: 'g1', name: 'Edgar Josue López Urbina', email: 'josue.lopez@example.com', country: 'GT', phone: '5555 1234', docType: 'DPI', doc: '2456 78123 0101' },
+        { id: 'g2', name: 'María Fernanda Castillo', email: 'maria.castillo@example.com', country: 'GT', phone: '5555 5678', docType: 'DPI', doc: '3012 45678 0101' },
+        { id: 'g3', name: 'Carlos Ramírez', email: 'carlos.ramirez@example.com', country: 'MX', phone: '55 1234 9012', docType: 'Pasaporte', doc: 'G12345678' },
+        { id: 'g4', name: 'Ana Sofía Morales', email: 'ana.morales@example.com', country: 'SV', phone: '7555 3456', docType: 'Pasaporte', doc: 'A0987654' },
+        { id: 'g5', name: 'Luis Fernando Gómez', email: 'luis.gomez@example.com', country: 'GT', phone: '5555 7890', docType: 'DPI', doc: '1987 65432 1601' },
+        { id: 'g6', name: 'Paola Hernández', email: 'paola.hernandez@example.com', country: 'US', phone: '305 555 0199', docType: 'Pasaporte', doc: '567812349' },
     ];
 
     // Huésped y habitación van por id: así cualquier edición se refleja en todos lados.
@@ -270,9 +270,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // HISTORIAL DE MOVIMIENTOS
     // ============================================================
     const LOG_TYPE = { Reservaciones: 'Reservaciones', Huéspedes: 'Huéspedes', Habitaciones: 'Habitaciones', Consumo: 'Consumo', 'Config. Canal': 'Canales' };
-    const LOG_TYPES = ['Huéspedes', 'Reservaciones', 'Habitaciones', 'Consumo', 'Canales'];
-    const ACTION_BADGE = { Alta: 'arrival', Edición: 'channel', Baja: 'departure', Voucher: 'pending' };
+    const LOG_TYPES = ['Huéspedes', 'Reservaciones', 'Habitaciones', 'Consumo', 'Canales', 'Usuarios'];
+    const ACTION_BADGE = { Alta: 'arrival', Edición: 'channel', Baja: 'departure', Voucher: 'pending', Ingreso: 'arrival', Salida: 'departure' };
     const roomStateName = s => s === 'Mantenimiento' ? 'Mantenimiento' : 'En servicio';
+    const docOf = g => g.doc ? `${g.docType || 'Documento'} · ${g.doc}` : '—';
     const DESCRIBE = {
         Reservaciones: r => `${guestOf(r).name || '—'} · Hab. ${roomNumber(r)} · ${fmtDate(r.checkin)} al ${fmtDate(r.checkout)}`,
         Huéspedes: g => g.name,
@@ -283,7 +284,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Campos que se comparan al editar, para anotar qué cambió.
     const DIFF = {
         Reservaciones: [['Huésped', r => guestOf(r).name], ['Habitación', roomNumber], ['Entrada', r => fmtDate(r.checkin)], ['Salida', r => fmtDate(r.checkout)], ['Tarifa', r => money(r.price)], ['Canal', r => r.channel], ['Estado', r => statusNames[r.status]]],
-        Huéspedes: [['Nombre', g => g.name], ['Correo', g => g.email], ['Teléfono', g => phoneOf(g) || '—']],
+        Huéspedes: [['Nombre', g => g.name], ['Documento', docOf], ['Correo', g => g.email], ['Teléfono', g => phoneOf(g) || '—']],
         Habitaciones: [['Número', r => r.number], ['Tipo', r => r.type], ['Tarifa', r => money(r.price)], ['Estado', r => roomStateName(r.status)], ['Limpieza', cleanLabel]],
         Consumo: [['Estadía', b => `Hab. ${roomNumber(b)} (${consumerOf(b)})`], ['Concepto', b => b.item], ['Categoría', b => b.category], ['Monto', b => money(b.amount)], ['Fecha', b => fmtDate(b.date)]],
         'Config. Canal': [['Nombre', c => c.name], ['Estado', c => c.active ? 'Activo' : 'Inactivo']],
@@ -303,6 +304,10 @@ document.addEventListener('DOMContentLoaded', () => {
     logEvent('Habitaciones', 'Edición', 'Habitación 202 (Triple)', 'Estado: En servicio → Mantenimiento', at(iso(-1), 8, 32));
     billingData.forEach((b, i) => logEvent('Consumo', 'Alta', DESCRIBE.Consumo(b), b.category, at(b.date, 13 + i, 5 + i * 11)));
     logEvent('Reservaciones', 'Edición', DESCRIBE.Reservaciones(reservationsData[0]), 'Estado: Pendiente → Confirmada', at(iso(-1), 17, 48));
+    // Sesiones de usuarios: ayer entró y salió la recepción; hoy entró admin.
+    logEvent('Usuarios', 'Ingreso', 'admin inició sesión', 'Turno de la mañana', at(iso(-1), 7, 52));
+    logEvent('Usuarios', 'Salida', 'admin cerró sesión', 'Fin del turno', at(iso(-1), 22, 6));
+    logEvent('Usuarios', 'Ingreso', 'admin inició sesión', 'Desde este navegador');
 
     // Ningún movimiento de ejemplo puede quedar en el futuro (por ejemplo, si se abre la demo temprano).
     historyData.forEach((h, i) => { if (h.at > new Date()) h.at = new Date(Date.now() - (historyData.length - i) * 6 * 60000); });
@@ -325,10 +330,10 @@ document.addEventListener('DOMContentLoaded', () => {
             rows: () => reservationsData.map(r => [r.id, `<td><strong>${esc(guestOf(r).name)}</strong></td><td>${roomChip(r)}</td><td>In: ${fmtDate(r.checkin)}<span class="cell-subtext">Out: ${fmtDate(r.checkout)}</span></td><td><strong>${money(r.price)}</strong><span class="cell-subtext">por noche</span></td><td>${badge('channel', r.channel)}</td><td>${statusBadge(r.status)}</td><td>${esc(guestOf(r).email)}<span class="cell-subtext">${esc(phoneOf(guestOf(r)) || '—')}</span></td>${actions(r.id)}`]),
         },
         Huéspedes: {
-            subtitle: 'Registro de nombre, correo y teléfono.',
+            subtitle: 'Registro de nombre, documento, correo y teléfono.',
             empty: 'No hay huéspedes registrados.',
-            head: ['Nombre', 'Correo Electrónico', 'Teléfono', 'Acciones'],
-            rows: () => guestsData.map(g => [g.id, `<td><strong>${esc(g.name)}</strong></td><td>${esc(g.email)}</td><td>${esc(phoneOf(g) || '—')}</td>${actions(g.id)}`]),
+            head: ['Nombre', 'Documento', 'Correo Electrónico', 'Teléfono', 'Acciones'],
+            rows: () => guestsData.map(g => [g.id, `<td><strong>${esc(g.name)}</strong></td><td>${esc(docOf(g))}</td><td>${esc(g.email)}</td><td>${esc(phoneOf(g) || '—')}</td>${actions(g.id)}`]),
         },
         Habitaciones: {
             subtitle: 'Inventario, tarifas y disponibilidad.',
@@ -574,7 +579,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!slot || slot.i < 0) return;
         if (slot.room.status === 'Mantenimiento') return showToast(`La habitación ${slot.room.number} está en mantenimiento.`, 'warning');
         if (slot.night < iso(0)) return showToast('No se pueden crear reservas en fechas pasadas.', 'warning');
-        if (slot.taken) return;
+        if (slot.taken) {
+            const busy = reservationsData.find(r => r.roomId === slot.room.id && r.status !== 'cancelled' && r.checkin <= slot.night && slot.night < r.checkout);
+            return showToast(`La habitación ${slot.room.number} ya está ocupada esa noche${busy ? ` por ${guestOf(busy).name}` : ''}. No se pueden guardar dos reservas encima.`, 'warning');
+        }
         ghost.remove();
         openModal({ roomId: slot.room.id, price: slot.room.price, checkin: slot.night, checkout: addDays(slot.night, 1) });
     });
@@ -642,7 +650,7 @@ document.addEventListener('DOMContentLoaded', () => {
             Huéspedes: () => {
                 const stays = reservationsData.filter(x => x.guestId === r.id);
                 return ['Ficha del Huésped',
-                    item('Nombre Completo', esc(r.name), true) + item('Correo', esc(r.email)) + item('Teléfono', esc(phoneOf(r) || '—')) +
+                    item('Nombre Completo', esc(r.name), true) + item('Documento', esc(docOf(r))) + item('Correo', esc(r.email)) + item('Teléfono', esc(phoneOf(r) || '—')) +
                     item('Reservaciones', stays.map(x => `Hab. ${esc(roomNumber(x))}: ${fmtDate(x.checkin)} al ${fmtDate(x.checkout)} (${statusNames[x.status].toLowerCase()})`).join('<br>') || 'Ninguna', true)];
             },
             Habitaciones: () => ['Ficha de Habitación',
@@ -682,7 +690,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 row(input('input-checkin', 'Check-In', 'date', v.checkin || iso(0)), input('input-checkout', 'Check-Out', 'date', v.checkout || iso(1))) +
                 row(select('input-channel', 'Canal', same(channelsData.filter(c => c.active || c.name === v.channel).map(c => c.name)), v.channel), select('input-status', 'Estado', Object.entries(statusNames), v.status)),
             Huéspedes: () =>
-                input('input-guest-name', 'Nombre Completo', 'text', v.name) + input('input-guest-email', 'Correo Electrónico', 'email', v.email) +
+                input('input-guest-name', 'Nombre Completo', 'text', v.name) +
+                row(select('input-guest-doctype', 'Documento', same(['DPI', 'Pasaporte', 'Otro']), v.docType || 'DPI'), input('input-guest-doc', 'Número de documento (opcional)', 'text', v.doc, 'autocomplete="off" placeholder="G12345678"')) +
+                input('input-guest-email', 'Correo Electrónico', 'email', v.email) +
                 `<div class="form-row phone-row">${select('input-guest-country', 'País', COUNTRIES.map(([c, n, d]) => [c, `${n} (${d})`]), v.country || 'GT')}${input('input-guest-phone', 'Teléfono (opcional)', 'tel', v.phone, 'inputmode="tel" autocomplete="tel-national" placeholder="5555 1234"')}</div>`,
             Habitaciones: () =>
                 row(input('input-room-number', 'Número', 'text', v.number), select('input-room-type', 'Tipo', same(['Doble', 'Triple', 'Cuádruple', 'Quíntuple', 'Suite', 'Semi', 'Dorm']), v.type)) +
@@ -732,7 +742,8 @@ document.addEventListener('DOMContentLoaded', () => {
             need('input-channel-name', 'Ingrese el nombre del canal.');
             if (channelsData.some(c => c.id !== id && c.name.toLowerCase() === data.name.toLowerCase())) errors['input-channel-name'] = 'Ya existe un canal con ese nombre.';
         } else if (kind() === 'Huéspedes') {
-            data = { name: val('input-guest-name'), email: val('input-guest-email'), country: val('input-guest-country'), phone: val('input-guest-phone').replace(/\s+/g, ' ') };
+            data = { name: val('input-guest-name'), docType: val('input-guest-doctype'), doc: val('input-guest-doc').replace(/\s+/g, ' '), email: val('input-guest-email'), country: val('input-guest-country'), phone: val('input-guest-phone').replace(/\s+/g, ' ') };
+            if (data.doc && !/^[A-Za-z0-9][A-Za-z0-9 -]{3,19}$/.test(data.doc)) errors['input-guest-doc'] = 'Use de 4 a 20 letras o números.';
             need('input-guest-name', 'Ingrese el nombre.');
             if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) errors['input-guest-email'] = 'Ingrese un correo válido.';
             const digits = data.phone.replace(/\D/g, '').length;
@@ -1188,7 +1199,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const SEARCH = [
         ['Reservaciones', () => reservationsData, r => [guestOf(r).name, roomNumber(r), r.channel, statusNames[r.status], fmtDate(r.checkin), fmtDate(r.checkout)],
             r => guestOf(r).name, r => `Hab. ${roomNumber(r)} · ${fmtDate(r.checkin)} al ${fmtDate(r.checkout)} · ${statusNames[r.status]}`],
-        ['Huéspedes', () => guestsData, g => [g.name, g.email, phoneOf(g), g.phone, (COUNTRIES.find(c => c[0] === g.country) || [])[1]],
+        ['Huéspedes', () => guestsData, g => [g.name, g.doc, g.email, phoneOf(g), g.phone, (COUNTRIES.find(c => c[0] === g.country) || [])[1]],
             g => g.name, g => `${g.email}${g.phone ? ' · ' + phoneOf(g) : ''}`],
         ['Habitaciones', () => roomsData, r => [`hab ${r.number}`, r.number, r.type, roomStatus(r), cleanLabel(r)],
             r => `Habitación ${r.number}`, r => `${r.type} · ${money(r.price)} por noche · ${roomStatus(r)} · ${cleanLabel(r)}`],
