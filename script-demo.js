@@ -20,27 +20,29 @@ document.addEventListener('DOMContentLoaded', () => {
     const addDays = (s, n) => new Date((dayNumber(s) + n) * 86400000).toISOString().slice(0, 10);
     const fmtDate = s => s ? s.split('-').reverse().join('/') : '—';
 
+    const sum = (list, fn) => list.reduce((t, x) => t + fn(x), 0);
     const money = n => `Q${Number(n).toLocaleString('es-GT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
     // ============================================================
-    // 2. DATOS DE EJEMPLO — Hotel Oasis
+    // 2. DATOS DE EJEMPLO — Hotel Ejemplo
     // ============================================================
 
     // status: 'Disponible' o 'Mantenimiento'. "Ocupada" se calcula según las reservas.
+    // clean: limpieza de la habitación (housekeeping), independiente de la ocupación.
     let roomsData = [
-        { id: 'r1', number: '101', type: 'Doble', price: 250, status: 'Disponible' },
-        { id: 'r2', number: '102', type: 'Doble', price: 250, status: 'Disponible' },
-        { id: 'r3', number: '103', type: 'Doble', price: 250, status: 'Disponible' },
-        { id: 'r4', number: '201', type: 'Triple', price: 340, status: 'Disponible' },
-        { id: 'r5', number: '202', type: 'Triple', price: 340, status: 'Mantenimiento' },
-        { id: 'r6', number: '301', type: 'Cuádruple', price: 420, status: 'Disponible' },
-        { id: 'r7', number: '302', type: 'Cuádruple', price: 420, status: 'Disponible' },
-        { id: 'r8', number: 'S1', type: 'Suite', price: 580, status: 'Disponible' },
-        { id: 'r9', number: 'Q1', type: 'Quíntuple', price: 500, status: 'Disponible' },
-        { id: 'r10', number: 'D1', type: 'Dorm', price: 95, status: 'Disponible' },
-        { id: 'r11', number: 'D2', type: 'Dorm', price: 95, status: 'Disponible' },
-        { id: 'r12', number: 'SM1', type: 'Semi', price: 160, status: 'Disponible' },
+        { id: 'r1', number: '101', type: 'Doble', price: 250, status: 'Disponible', clean: true },
+        { id: 'r2', number: '102', type: 'Doble', price: 250, status: 'Disponible', clean: false },
+        { id: 'r3', number: '103', type: 'Doble', price: 250, status: 'Disponible', clean: true },
+        { id: 'r4', number: '201', type: 'Triple', price: 340, status: 'Disponible', clean: false },
+        { id: 'r5', number: '202', type: 'Triple', price: 340, status: 'Mantenimiento', clean: false },
+        { id: 'r6', number: '301', type: 'Cuádruple', price: 420, status: 'Disponible', clean: true },
+        { id: 'r7', number: '302', type: 'Cuádruple', price: 420, status: 'Disponible', clean: true },
+        { id: 'r8', number: 'S1', type: 'Suite', price: 580, status: 'Disponible', clean: true },
+        { id: 'r9', number: 'Q1', type: 'Quíntuple', price: 500, status: 'Disponible', clean: true },
+        { id: 'r10', number: 'D1', type: 'Dorm', price: 95, status: 'Disponible', clean: false },
+        { id: 'r11', number: 'D2', type: 'Dorm', price: 95, status: 'Disponible', clean: true },
+        { id: 'r12', number: 'SM1', type: 'Semi', price: 160, status: 'Disponible', clean: true },
     ];
 
     // Código telefónico por país: el huésped elige el país y escribe solo su número.
@@ -97,6 +99,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const guestOf = r => guestsData.find(g => g.id === r.guestId) || {};
     const roomNumber = r => roomsData.find(x => x.id === r.roomId)?.number || '—';
     const nights = r => daysBetween(r.checkin, r.checkout);
+    const cleanLabel = room => room.clean === false ? 'Sucia' : 'Limpia';
     const stayTotal = r => nights(r) * r.price;
     // Un consumo pertenece a una estadía: de ahí salen la habitación y el huésped.
     const resOf = b => reservationsData.find(r => r.id === b.resId);
@@ -131,11 +134,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const kind = () => ({ Dashboard: 'Reservaciones', Reportes: 'Config. Canal' }[currentSection] || currentSection);
 
     document.querySelectorAll('.user-name').forEach(el => el.textContent = 'admin');
-    document.querySelectorAll('.user-role').forEach(el => el.textContent = 'Hotel Oasis');
+    document.querySelectorAll('.user-role').forEach(el => el.textContent = 'Hotel Ejemplo');
     $('crud-title').textContent = 'Bienvenido, admin';
 
     $('logout-btn').addEventListener('click', async () => {
-        if (!await confirmAction('Los cambios que hiciste en la demo se van a perder.', { title: '¿Cerrar sesión?', okText: 'Cerrar sesión' })) return;
+        if (!await confirmAction('Los cambios que hizo en la demo se van a perder.', { title: '¿Cerrar sesión?', okText: 'Cerrar sesión' })) return;
         try { sessionStorage.removeItem('roomdesk_demo_session'); } catch (e) { }
         window.location.href = 'index.html';
     });
@@ -227,7 +230,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const root = document.documentElement;
         const t = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
         root.setAttribute('data-theme', t);
-        try { localStorage.setItem('roomdesk_theme', t); } catch (e) { }
+        try { localStorage.setItem('theme', t); } catch (e) { }
     });
 
     // ============================================================
@@ -240,6 +243,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const s = roomStatus(room);
         return badge({ Ocupada: 'room-occupied', Mantenimiento: 'room-maint' }[s] || 'room-available', s);
     };
+    const cleanBadge = room => badge(room.clean === false ? 'hk-dirty' : 'hk-clean', cleanLabel(room));
     const channelBadge = c => c.active ? badge('channel', 'Activo') : badge('channel-inactive', 'Inactivo');
     const roomChip = r => `<span class="badge-channel" style="font-weight:700;">${esc(roomNumber(r))}</span>`;
 
@@ -280,7 +284,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const DIFF = {
         Reservaciones: [['Huésped', r => guestOf(r).name], ['Habitación', roomNumber], ['Entrada', r => fmtDate(r.checkin)], ['Salida', r => fmtDate(r.checkout)], ['Tarifa', r => money(r.price)], ['Canal', r => r.channel], ['Estado', r => statusNames[r.status]]],
         Huéspedes: [['Nombre', g => g.name], ['Correo', g => g.email], ['Teléfono', g => phoneOf(g) || '—']],
-        Habitaciones: [['Número', r => r.number], ['Tipo', r => r.type], ['Tarifa', r => money(r.price)], ['Estado', r => roomStateName(r.status)]],
+        Habitaciones: [['Número', r => r.number], ['Tipo', r => r.type], ['Tarifa', r => money(r.price)], ['Estado', r => roomStateName(r.status)], ['Limpieza', cleanLabel]],
         Consumo: [['Estadía', b => `Hab. ${roomNumber(b)} (${consumerOf(b)})`], ['Concepto', b => b.item], ['Categoría', b => b.category], ['Monto', b => money(b.amount)], ['Fecha', b => fmtDate(b.date)]],
         'Config. Canal': [['Nombre', c => c.name], ['Estado', c => c.active ? 'Activo' : 'Inactivo']],
     };
@@ -329,8 +333,8 @@ document.addEventListener('DOMContentLoaded', () => {
         Habitaciones: {
             subtitle: 'Inventario, tarifas y disponibilidad.',
             empty: 'No hay habitaciones registradas.',
-            head: ['Nº Habitación', 'Tipología', 'Precio Base', 'Estado Actual', 'Acciones'],
-            rows: () => roomsData.map(r => [r.id, `<td><strong>${esc(r.number)}</strong></td><td>${esc(r.type)}</td><td><strong>${money(r.price)}</strong><span class="cell-subtext">por noche</span></td><td>${roomBadge(r)}</td>${actions(r.id)}`]),
+            head: ['Nº Habitación', 'Tipología', 'Precio Base', 'Estado Actual', 'Limpieza', 'Acciones'],
+            rows: () => roomsData.map(r => [r.id, `<td><strong>${esc(r.number)}</strong></td><td>${esc(r.type)}</td><td><strong>${money(r.price)}</strong><span class="cell-subtext">por noche</span></td><td>${roomBadge(r)}</td><td>${cleanBadge(r)}</td>${actions(r.id)}`]),
         },
         Consumo: {
             subtitle: 'Gastos adicionales y minibar.',
@@ -372,10 +376,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('history-filters').hidden = !isHistory;
         if (isHistory) renderHistoryFilters();
 
-        const cards = document.querySelectorAll('.card-number');
-        cards[0].textContent = reservationsData.filter(r => r.status === 'confirmed' && r.checkout >= iso(0)).length;
-        cards[1].textContent = guestsData.length;
-        cards[2].textContent = roomsData.filter(r => roomStatus(r) === 'Disponible').length;
+        if (isDashboard) renderCards();
 
         $('gantt-section').style.display = isDashboard ? 'flex' : 'none';
         if (isDashboard) renderGantt();
@@ -389,6 +390,47 @@ document.addEventListener('DOMContentLoaded', () => {
         $('data-box-title').textContent = s.title || currentSection;
         $('crud-table-container').style.display = 'block';
         fillTable(s, tableHead, tableBody);
+    }
+
+    // ---- Tarjetas del Dashboard ----
+    function setCard(id, number, sub, warn = false) {
+        const card = $(id);
+        card.querySelector('.card-number').textContent = number;
+        const p = card.querySelector('.card-sub');
+        p.textContent = sub;
+        p.classList.toggle('warn', warn);
+    }
+
+    function renderCards() {
+        const today = iso(0);
+        const live = reservationsData.filter(r => r.status !== 'cancelled');
+        const roomOf = r => roomsData.find(x => x.id === r.roomId);
+        const roomList = list => [...new Set(list.map(roomNumber))].join(', ');
+
+        // Ocupación: solo cuentan las habitaciones en servicio.
+        const inService = roomsData.filter(r => r.status !== 'Mantenimiento');
+        const occupied = inService.filter(r => roomStatus(r) === 'Ocupada').length;
+        const maint = roomsData.length - inService.length;
+        const pct = inService.length ? Math.round(occupied * 100 / inService.length) : 0;
+        setCard('card-occupancy', `${pct}%`, `${occupied} de ${inService.length} hab.${maint ? ` · ${maint} en mant.` : ''}`);
+
+        // Llegadas: avisa si la habitación todavía no está limpia.
+        const arrivals = live.filter(r => r.checkin === today);
+        const dirty = arrivals.filter(r => roomOf(r)?.clean === false);
+        setCard('card-arrivals', arrivals.length,
+            dirty.length ? `Hab. ${roomList(dirty)} sin limpiar` : arrivals.length ? `Hab. ${roomList(arrivals)}` : 'Sin llegadas hoy',
+            dirty.length > 0);
+
+        const departures = live.filter(r => r.checkout === today);
+        setCard('card-departures', departures.length, departures.length ? `Hab. ${roomList(departures)}` : 'Sin salidas hoy');
+
+        // Ingresos del mes: noches confirmadas dentro del mes + consumos del mes.
+        const monthStart = `${today.slice(0, 7)}-01`;
+        const monthEnd = addDays(monthStart, new Date(+today.slice(0, 4), +today.slice(5, 7), 0).getDate());
+        const nightsIn = r => Math.max(0, daysBetween(r.checkin > monthStart ? r.checkin : monthStart, r.checkout < monthEnd ? r.checkout : monthEnd));
+        const lodging = sum(reservationsData.filter(r => r.status === 'confirmed'), r => nightsIn(r) * r.price);
+        const extras = sum(billingData.filter(b => b.date >= monthStart && b.date < monthEnd), b => b.amount);
+        setCard('card-revenue', `Q${Math.round(lodging + extras).toLocaleString('es-GT')}`, `Q${Math.round(extras).toLocaleString('es-GT')} en consumos`);
     }
 
     function fillTable(s, head, body) {
@@ -463,7 +505,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const long = { day: 'numeric', month: 'long', year: 'numeric' };
         $('gantt-range').textContent = `${part(start, { day: 'numeric', month: 'long' })} al ${part(days[GANTT_DAYS - 1], long)}`;
 
-        const cells = days.map(d => `<i class="gantt-cell${dayCls(d)}"></i>`).join('');
+        const cells = days.map(d => `<i class="gantt-cell${dayCls(d)}${d < today ? ' past' : ''}"></i>`).join('');
         const header = `<div class="gantt-row gantt-header"><div class="gantt-room">Habitación</div><div class="gantt-track">${days.map(d =>
             `<div class="gantt-day${dayCls(d)}"><small>${d === today ? 'Hoy' : part(d, { weekday: 'short' })}</small><strong>${part(d, { day: 'numeric' })}</strong></div>`).join('')}</div></div>`;
 
@@ -472,7 +514,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const maint = room.status === 'Mantenimiento';
             const lanes = ganttLanes(reservationsData.filter(r => r.roomId === room.id && r.status !== 'cancelled' && r.checkin < end && r.checkout >= start));
             const bars = lanes.map(l => `<div class="gantt-lane">${l.map((r, i) => ganttBar(r, l[i + 1], start)).join('')}</div>`).join('') || '<div class="gantt-lane"></div>';
-            return `<div class="gantt-row"><div class="gantt-room"><strong>${esc(room.number)}</strong><small>${esc(room.type)}</small></div><div class="gantt-track${maint ? ' maint' : ''}"><div class="gantt-cells" aria-hidden="true">${cells}</div>${maint ? '<span class="gantt-maint">En mantenimiento</span>' : ''}${bars}</div></div>`;
+            const dirty = room.clean === false;
+            const hk = `<button type="button" class="hk-toggle${dirty ? ' dirty' : ''}" data-room-id="${room.id}" title="${dirty ? 'Marcar como limpia' : 'Marcar como sucia'}" aria-label="Habitación ${esc(room.number)}: ${cleanLabel(room).toLowerCase()}. ${dirty ? 'Marcar como limpia' : 'Marcar como sucia'}"><i class="hk-dot${dirty ? ' dirty' : ''}"></i>${cleanLabel(room)}</button>`;
+            return `<div class="gantt-row"><div class="gantt-room"><div class="gantt-room-top"><strong>${esc(room.number)}</strong>${hk}</div><small>${esc(room.type)}</small></div><div class="gantt-track${maint ? ' maint' : ' bookable'}" data-room-id="${room.id}"><div class="gantt-cells" aria-hidden="true">${cells}</div>${maint ? '<span class="gantt-maint">En mantenimiento</span>' : ''}${bars}</div></div>`;
         }).join('') + (roomsData.length ? '' : '<p class="gantt-range">No hay habitaciones registradas.</p>');
     }
 
@@ -484,9 +528,55 @@ document.addEventListener('DOMContentLoaded', () => {
     $('gantt-prev').addEventListener('click', () => moveGantt(ganttOffset - 7));
     $('gantt-next').addEventListener('click', () => moveGantt(ganttOffset + 7));
     $('gantt-today').addEventListener('click', () => moveGantt(-2));
+    // Noche bajo el puntero: cada noche va del mediodía de un día al mediodía del siguiente.
+    function ganttSlot(e) {
+        const track = e.target.closest('.gantt-track[data-room-id]');
+        if (!track || e.target.closest('.gantt-bar')) return null;
+        const rect = track.getBoundingClientRect();
+        const i = Math.floor((e.clientX - rect.left) / rect.width * GANTT_DAYS - 0.5);
+        const night = iso(ganttOffset + i);
+        const room = roomsData.find(r => r.id === track.dataset.roomId);
+        const taken = room.type !== 'Dorm' && reservationsData.some(r => r.roomId === room.id && r.status !== 'cancelled' && r.checkin <= night && night < r.checkout);
+        return { track, i, night, room, taken };
+    }
+
+    const ghost = document.createElement('div');
+    ghost.className = 'gantt-ghost';
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.textContent = '+ Reservar';
+
+    $('gantt').addEventListener('mousemove', e => {
+        const slot = ganttSlot(e);
+        if (!slot || slot.i < 0 || slot.i >= GANTT_DAYS - 1 || slot.room.status === 'Mantenimiento' || slot.taken || slot.night < iso(0)) {
+            ghost.remove();
+            return;
+        }
+        ghost.style.left = `${(slot.i + 0.5) * 100 / GANTT_DAYS}%`;
+        ghost.style.width = `${100 / GANTT_DAYS}%`;
+        if (ghost.parentNode !== slot.track) slot.track.appendChild(ghost);
+    });
+    $('gantt').addEventListener('mouseleave', () => ghost.remove());
+
     $('gantt').addEventListener('click', e => {
+        const hk = e.target.closest('.hk-toggle');
+        if (hk) {
+            const room = roomsData.find(r => r.id === hk.dataset.roomId);
+            room.clean = room.clean === false;
+            logEvent('Habitaciones', 'Edición', DESCRIBE.Habitaciones(room), `Limpieza: ${room.clean ? 'Sucia → Limpia' : 'Limpia → Sucia'}`);
+            render();
+            showToast(`Habitación ${room.number} marcada como ${cleanLabel(room).toLowerCase()}`, room.clean ? 'success' : 'info');
+            return;
+        }
         const bar = e.target.closest('.gantt-bar');
-        if (bar) openDetail(findRecord(bar.dataset.recordId));
+        if (bar) return openDetail(findRecord(bar.dataset.recordId));
+
+        const slot = ganttSlot(e);
+        if (!slot || slot.i < 0) return;
+        if (slot.room.status === 'Mantenimiento') return showToast(`La habitación ${slot.room.number} está en mantenimiento.`, 'warning');
+        if (slot.night < iso(0)) return showToast('No se pueden crear reservas en fechas pasadas.', 'warning');
+        if (slot.taken) return;
+        ghost.remove();
+        openModal({ roomId: slot.room.id, price: slot.room.price, checkin: slot.night, checkout: addDays(slot.night, 1) });
     });
 
     function listFor(section) {
@@ -501,15 +591,15 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         if (kind() === 'Reservaciones' && billingData.some(b => b.resId === id)) {
-            showToast('Esta reservación tiene consumos cargados. Eliminalos primero.', 'error');
+            showToast('Esta reservación tiene consumos cargados. Elimínelos primero.', 'error');
             return;
         }
         if (kind() === 'Habitaciones' && (reservationsData.some(r => r.roomId === id) || billingData.some(b => b.roomId === id))) {
-            showToast('Esta habitación tiene reservaciones o consumos. Eliminalos primero.', 'error');
+            showToast('Esta habitación tiene reservaciones o consumos. Elimínelos primero.', 'error');
             return;
         }
         if (kind() === 'Config. Canal' && reservationsData.some(r => r.channel === findRecord(id).name)) {
-            showToast('Este canal tiene reservaciones. Podés marcarlo como inactivo.', 'error');
+            showToast('Este canal tiene reservaciones. Puede marcarlo como inactivo.', 'error');
             return;
         }
         if (!await confirmAction('Esta acción no se puede deshacer.', { title: '¿Eliminar registro?', okText: 'Sí, eliminar' })) return;
@@ -556,7 +646,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     item('Reservaciones', stays.map(x => `Hab. ${esc(roomNumber(x))}: ${fmtDate(x.checkin)} al ${fmtDate(x.checkout)} (${statusNames[x.status].toLowerCase()})`).join('<br>') || 'Ninguna', true)];
             },
             Habitaciones: () => ['Ficha de Habitación',
-                item('Número', esc(r.number)) + item('Tipología', esc(r.type)) + item('Precio por Noche', money(r.price)) + item('Estado Actual', roomBadge(r))],
+                item('Número', esc(r.number)) + item('Tipología', esc(r.type)) + item('Precio por Noche', money(r.price)) + item('Estado Actual', roomBadge(r)) + item('Limpieza', cleanBadge(r))],
             'Config. Canal': () => ['Ficha del Canal',
                 item('Nombre', esc(r.name)) + item('Estado', channelBadge(r))],
             Consumo: () => ['Detalle del Consumo',
@@ -596,7 +686,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 `<div class="form-row phone-row">${select('input-guest-country', 'País', COUNTRIES.map(([c, n, d]) => [c, `${n} (${d})`]), v.country || 'GT')}${input('input-guest-phone', 'Teléfono (opcional)', 'tel', v.phone, 'inputmode="tel" autocomplete="tel-national" placeholder="5555 1234"')}</div>`,
             Habitaciones: () =>
                 row(input('input-room-number', 'Número', 'text', v.number), select('input-room-type', 'Tipo', same(['Doble', 'Triple', 'Cuádruple', 'Quíntuple', 'Suite', 'Semi', 'Dorm']), v.type)) +
-                row(input('input-room-price', 'Precio/Noche (Q)', 'number', v.price, priceAttrs), select('input-room-status', 'Estado', [['Disponible', 'En servicio'], ['Mantenimiento', 'Mantenimiento']], v.status)),
+                row(input('input-room-price', 'Precio/Noche (Q)', 'number', v.price, priceAttrs), select('input-room-status', 'Estado', [['Disponible', 'En servicio'], ['Mantenimiento', 'Mantenimiento']], v.status)) +
+                select('input-room-clean', 'Limpieza', [['1', 'Limpia'], ['0', 'Sucia']], v.clean === false ? '0' : '1'),
             'Config. Canal': () =>
                 row(input('input-channel-name', 'Nombre', 'text', v.name), select('input-channel-active', 'Estado', [['1', 'Activo'], ['0', 'Inactivo']], v.active === false ? '0' : '1')),
             Consumo: () =>
@@ -605,12 +696,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 row(input('input-consumption-amount', 'Monto (Q)', 'number', v.amount, priceAttrs), input('input-consumption-date', 'Fecha', 'date', v.date || iso(0))),
         };
         fields.innerHTML = forms[kind()]();
-        recordIdInput.value = r ? r.id : '';
+        recordIdInput.value = r?.id || '';
         $('input-room')?.addEventListener('change', e => {
             const room = roomsData.find(x => x.id === e.target.value);
             if (room) $('input-price').value = room.price;
         });
-        showModal(r ? 'Editar Registro' : 'Añadir Registro', false);
+        showModal(r?.id ? 'Editar Registro' : kind() === 'Reservaciones' ? 'Nueva Reservación' : 'Añadir Registro', false);
         fields.querySelector('input, select')?.focus();
     }
 
@@ -620,40 +711,40 @@ document.addEventListener('DOMContentLoaded', () => {
         const num = x => parseFloat($(x).value);
         const errors = {};
         const need = (x, msg) => { if (!val(x)) errors[x] = msg; };
-        const positive = x => { if (!(num(x) > 0)) errors[x] = 'Ingresá un monto mayor que cero.'; };
+        const positive = x => { if (!(num(x) > 0)) errors[x] = 'Ingrese un monto mayor que cero.'; };
         let data;
 
         if (kind() === 'Habitaciones') {
-            data = { number: val('input-room-number'), type: val('input-room-type'), price: num('input-room-price'), status: val('input-room-status') };
-            need('input-room-number', 'Ingresá el número de habitación.');
+            data = { number: val('input-room-number'), type: val('input-room-type'), price: num('input-room-price'), status: val('input-room-status'), clean: val('input-room-clean') === '1' };
+            need('input-room-number', 'Ingrese el número de habitación.');
             positive('input-room-price');
             if (roomsData.some(r => r.id !== id && r.number.toLowerCase() === data.number.toLowerCase())) errors['input-room-number'] = 'Ya existe una habitación con ese número.';
         } else if (kind() === 'Consumo') {
             const stay = reservationsData.find(r => r.id === val('input-consumption-res'));
             data = { resId: val('input-consumption-res'), roomId: stay?.roomId, item: val('input-consumption-item'), category: val('input-consumption-category'), amount: num('input-consumption-amount'), date: val('input-consumption-date') };
-            need('input-consumption-res', 'Seleccioná una habitación ocupada.');
-            need('input-consumption-item', 'Ingresá el concepto.');
-            need('input-consumption-date', 'Ingresá la fecha.');
+            need('input-consumption-res', 'Seleccione una habitación ocupada.');
+            need('input-consumption-item', 'Ingrese el concepto.');
+            need('input-consumption-date', 'Ingrese la fecha.');
             positive('input-consumption-amount');
             if (stay && data.date && (data.date < stay.checkin || data.date > stay.checkout)) errors['input-consumption-date'] = `La estadía va del ${fmtDate(stay.checkin)} al ${fmtDate(stay.checkout)}.`;
         } else if (kind() === 'Config. Canal') {
             data = { name: val('input-channel-name'), active: val('input-channel-active') === '1' };
-            need('input-channel-name', 'Ingresá el nombre del canal.');
+            need('input-channel-name', 'Ingrese el nombre del canal.');
             if (channelsData.some(c => c.id !== id && c.name.toLowerCase() === data.name.toLowerCase())) errors['input-channel-name'] = 'Ya existe un canal con ese nombre.';
         } else if (kind() === 'Huéspedes') {
             data = { name: val('input-guest-name'), email: val('input-guest-email'), country: val('input-guest-country'), phone: val('input-guest-phone').replace(/\s+/g, ' ') };
-            need('input-guest-name', 'Ingresá el nombre.');
-            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) errors['input-guest-email'] = 'Ingresá un correo válido.';
+            need('input-guest-name', 'Ingrese el nombre.');
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) errors['input-guest-email'] = 'Ingrese un correo válido.';
             const digits = data.phone.replace(/\D/g, '').length;
-            if (data.phone.startsWith('+')) errors['input-guest-phone'] = 'Escribí solo el número: el código ya lo pone el país.';
-            else if (data.phone && (!/^[\d\s()-]+$/.test(data.phone) || digits < 6 || digits > 12)) errors['input-guest-phone'] = 'Ingresá un teléfono válido (de 6 a 12 dígitos).';
+            if (data.phone.startsWith('+')) errors['input-guest-phone'] = 'Escriba solo el número: el código ya lo pone el país.';
+            else if (data.phone && (!/^[\d\s()-]+$/.test(data.phone) || digits < 6 || digits > 12)) errors['input-guest-phone'] = 'Ingrese un teléfono válido (de 6 a 12 dígitos).';
         } else {
             data = { guestId: val('input-guest'), roomId: val('input-room'), price: num('input-price'), checkin: val('input-checkin'), checkout: val('input-checkout'), channel: val('input-channel'), status: val('input-status') };
-            need('input-guest', 'Seleccioná un huésped.');
-            need('input-room', 'Seleccioná una habitación.');
-            need('input-checkin', 'Ingresá la fecha de entrada.');
-            need('input-channel', 'Seleccioná un canal.');
-            need('input-checkout', 'Ingresá la fecha de salida.');
+            need('input-guest', 'Seleccione un huésped.');
+            need('input-room', 'Seleccione una habitación.');
+            need('input-checkin', 'Ingrese la fecha de entrada.');
+            need('input-channel', 'Seleccione un canal.');
+            need('input-checkout', 'Ingrese la fecha de salida.');
             positive('input-price');
             if (data.checkin && data.checkout && data.checkout <= data.checkin) errors['input-checkout'] = 'La salida debe ser posterior a la entrada.';
 
@@ -711,7 +802,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // 8. REPORTES — PDF generado en el navegador con jsPDF
     // ============================================================
     const reportNames = { reservations: 'Reservaciones', occupancy: 'Ocupación', guests: 'Huéspedes', revenue: 'Ingresos', consumptions: 'Consumos', channels: 'Canales' };
-    const sum = (list, fn) => list.reduce((t, x) => t + fn(x), 0);
 
     // Suma por grupo, de mayor a menor. Muestra cinco como máximo y junta el resto en "Otros".
     function groupTotals(list, keyOf, valueOf) {
@@ -817,7 +907,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const type = $('report-type').value;
         const from = $('report-date-from').value;
         const to = $('report-date-to').value;
-        if (!from || !to) { showToast('Elegí la fecha inicial y la final.', 'error'); return null; }
+        if (!from || !to) { showToast('Elija la fecha inicial y la final.', 'error'); return null; }
         if (from > to) { showToast('La fecha inicial no puede ser posterior a la final.', 'error'); return null; }
         return { type, from, to, period: `${fmtDate(from)} al ${fmtDate(to)}`, ...buildReport(type, from, to) };
     }
@@ -840,6 +930,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // Gluten Black (licencia OFL), recortada a las letras de "RoomDesk" para el logo del PDF.
     const LOGO_FONT = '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';
     const PDF = { cream: [245, 238, 221], soft: [250, 246, 236], brand: [134, 179, 207], blue: [43, 100, 136], ink: [36, 56, 74], muted: [94, 106, 117], line: [222, 214, 196] };
+    // Logo "RoomDesk" con la letra Gluten, como en el panel.
+    function pdfLogo(doc, size, x, y, align = 'left', color = PDF.brand) {
+        doc.addFileToVFS('Gluten.ttf', LOGO_FONT);
+        doc.addFont('Gluten.ttf', 'Gluten', 'normal');
+        doc.setFont('Gluten', 'normal'); doc.setFontSize(size); doc.setTextColor(...color);
+        doc.text('RoomDesk', x, y, { align });
+    }
     const PDF_STATUS = {
         [statusNames.confirmed]: [[224, 235, 222], [52, 92, 60]],
         [statusNames.pending]: [[247, 230, 200], [118, 76, 12]],
@@ -848,10 +945,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function makePdf(r) {
         const doc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-        doc.addFileToVFS('Gluten.ttf', LOGO_FONT);
-        doc.addFont('Gluten.ttf', 'Gluten', 'normal');
         const title = `Reporte de ${reportNames[r.type]}`;
-        doc.setProperties({ title: `${title} — Hotel Oasis`, creator: 'RoomDesk' });
+        doc.setProperties({ title: `${title} — Hotel Ejemplo`, creator: 'RoomDesk' });
 
         const pageW = 210, left = 16, width = 178, right = left + width, bottom = 274;
         const fill = c => doc.setFillColor(...c);
@@ -866,7 +961,7 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         let y;
 
-        const logo = (size, ty) => { doc.setFont('Gluten', 'normal'); doc.setFontSize(size); doc.setTextColor(...PDF.brand); doc.text('RoomDesk', left, ty); };
+        const logo = (size, ty) => pdfLogo(doc, size, left, ty);
         const newPage = () => {
             doc.addPage();
             logo(15, 15);
@@ -879,7 +974,7 @@ document.addEventListener('DOMContentLoaded', () => {
         fill(PDF.cream); doc.rect(0, 0, pageW, 36, 'F');
         fill(PDF.brand); doc.rect(0, 36, pageW, 1.4, 'F');
         logo(28, 23.5);
-        font(11, PDF.ink, 'bold'); rightText('Hotel Oasis', right, 18);
+        font(11, PDF.ink, 'bold'); rightText('Hotel Ejemplo', right, 18);
         font(8.5, PDF.muted); rightText('Demo con datos de ejemplo', right, 23.5);
 
         font(21, PDF.ink, 'bold'); doc.text(title, left, 53);
@@ -1010,7 +1105,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     function printVoucher(r) {
-        if (!window.jspdf) { showToast('No se pudo cargar la librería de PDF. Revisá tu conexión y recargá.', 'error'); return; }
+        if (!window.jspdf) { showToast('No se pudo cargar la librería de PDF. Revise su conexión y recargue la página.', 'error'); return; }
         const charges = chargesOf(r), total = sum(charges, b => b.amount), fx = rate();
         const number = `V-${String(voucherSeq++).padStart(4, '0')}`;
         const W = 80, L = 6, R = W - 6;
@@ -1020,17 +1115,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const lines = charges.map(b => probe.splitTextToSize(b.item, 44));
         const H = 118 + sum(lines, l => l.length * 4 + 5);
         const doc = new window.jspdf.jsPDF({ unit: 'mm', format: [W, H] });
-        doc.addFileToVFS('Gluten.ttf', LOGO_FONT);
-        doc.addFont('Gluten.ttf', 'Gluten', 'normal');
         doc.setProperties({ title: `Voucher ${number} — Hab. ${roomNumber(r)}`, creator: 'RoomDesk' });
-        const ink = [36, 56, 74], muted = [94, 106, 117];
+        const ink = PDF.ink, muted = PDF.muted;
         const t = (text, x, y, size, color = ink, style = 'normal', align = 'left') => { doc.setFont('helvetica', style); doc.setFontSize(size); doc.setTextColor(...color); doc.text(String(text), x, y, { align }); };
         const dash = y => { doc.setDrawColor(...muted); doc.setLineWidth(.2); doc.setLineDashPattern([1, 1], 0); doc.line(L, y, R, y); doc.setLineDashPattern([], 0); };
         const now = new Date();
 
-        doc.setFont('Gluten', 'normal'); doc.setFontSize(20); doc.setTextColor(43, 100, 136);
-        doc.text('RoomDesk', W / 2, 15, { align: 'center' });
-        t('Hotel Oasis', W / 2, 21, 9, ink, 'bold', 'center');
+        pdfLogo(doc, 20, W / 2, 15, 'center', PDF.blue);
+        t('Hotel Ejemplo', W / 2, 21, 9, ink, 'bold', 'center');
         t('VOUCHER DE CONSUMO', W / 2, 27, 8, muted, 'bold', 'center');
         dash(31);
         let y = 37;
@@ -1055,7 +1147,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         dash(y); y += 7;
         t('TOTAL', L, y, 9, ink, 'bold'); t(money(total), R, y, 13, ink, 'bold', 'right'); y += 6.5;
-        t('Equivale a', L, y, 8, muted); t(usd(total), R, y, 11, [43, 100, 136], 'bold', 'right'); y += 5;
+        t('Equivale a', L, y, 8, muted); t(usd(total), R, y, 11, PDF.blue, 'bold', 'right'); y += 5;
         t(`Tipo de cambio de referencia: Q${fx.toFixed(2)} por US$1`, L, y, 6.8, muted); y += 12;
         doc.setDrawColor(...ink); doc.setLineWidth(.3); doc.line(L + 8, y, R - 8, y); y += 4;
         t('Firma del huésped', W / 2, y, 7.5, muted, 'normal', 'center'); y += 8;
@@ -1098,8 +1190,8 @@ document.addEventListener('DOMContentLoaded', () => {
             r => guestOf(r).name, r => `Hab. ${roomNumber(r)} · ${fmtDate(r.checkin)} al ${fmtDate(r.checkout)} · ${statusNames[r.status]}`],
         ['Huéspedes', () => guestsData, g => [g.name, g.email, phoneOf(g), g.phone, (COUNTRIES.find(c => c[0] === g.country) || [])[1]],
             g => g.name, g => `${g.email}${g.phone ? ' · ' + phoneOf(g) : ''}`],
-        ['Habitaciones', () => roomsData, r => [`hab ${r.number}`, r.number, r.type, roomStatus(r)],
-            r => `Habitación ${r.number}`, r => `${r.type} · ${money(r.price)} por noche · ${roomStatus(r)}`],
+        ['Habitaciones', () => roomsData, r => [`hab ${r.number}`, r.number, r.type, roomStatus(r), cleanLabel(r)],
+            r => `Habitación ${r.number}`, r => `${r.type} · ${money(r.price)} por noche · ${roomStatus(r)} · ${cleanLabel(r)}`],
         ['Consumo', () => billingData, b => [b.item, b.category, roomNumber(b), consumerOf(b), fmtDate(b.date)],
             b => b.item, b => `Hab. ${roomNumber(b)} · ${consumerOf(b)} · ${money(b.amount)}`],
     ];
@@ -1110,7 +1202,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const scope = new Set(SEARCH.map(([section]) => section)); // categorías marcadas
     let hits = [], hitIndex = -1;
 
-    // Panel: "¿Qué querés buscar?" con una casilla por categoría y cuántos datos tiene.
+    // Panel: "¿Qué quiere buscar?" con una casilla por categoría y cuántos datos tiene.
     // Con texto escrito, cada casilla muestra cuántos coinciden sobre el total.
     function runSearch() {
         const words = fold(searchInput.value).split(/\s+/).filter(Boolean);
@@ -1123,7 +1215,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         const allOn = scope.size === SEARCH.length;
-        searchScope.innerHTML = `<legend>¿Qué querés buscar?</legend>
+        searchScope.innerHTML = `<legend>¿Qué quiere buscar?</legend>
             <div class="scope-grid">${results.map(({ section, total, found }) => {
                 const [one, many] = SEARCH_UNIT[section];
                 const count = words.length
@@ -1137,14 +1229,14 @@ document.addEventListener('DOMContentLoaded', () => {
             const shown = r.found.slice(0, 5).map(x => { hits.push({ section: r.section, id: x.id }); return [hits.length - 1, r.title(x), r.sub(x)]; });
             return [r.section, shown, r.found.length - shown.length];
         });
-        if (!scope.size) searchList.innerHTML = '<p class="search-none">Marcá al menos una opción para buscar.</p>';
-        else if (!words.length) searchList.innerHTML = '<p class="search-none">Escribí un nombre, número de habitación, correo, teléfono, país o concepto.</p>';
+        if (!scope.size) searchList.innerHTML = '<p class="search-none">Marque al menos una opción para buscar.</p>';
+        else if (!words.length) searchList.innerHTML = '<p class="search-none">Escriba un nombre, número de habitación, correo, teléfono, país o concepto.</p>';
         else if (!groups.length) searchList.innerHTML = `<p class="search-none">No encontré nada con “${esc(searchInput.value.trim())}” en lo que marcaste.</p>`;
         else searchList.innerHTML = groups.map(([section, shown, more]) => `<div class="search-group" role="group" aria-label="${section}"><p>${section}</p>${shown.map(([i, title, sub]) =>
             `<button type="button" class="search-hit" role="option" id="hit-${i}" data-i="${i}" aria-selected="false" tabindex="-1"><strong>${esc(title)}</strong><span>${esc(sub)}</span></button>`).join('')}${more ? `<p class="search-more">y ${more} más: escribí algo más preciso.</p>` : ''}</div>`).join('');
 
         searchInput.placeholder = allOn ? 'Buscar huésped, habitación, reserva o consumo'
-            : scope.size === 1 ? `Buscar en ${[...scope][0].toLowerCase()}` : scope.size ? `Buscar en ${[...scope].map(x => x.toLowerCase()).join(', ')}` : 'Marcá qué querés buscar';
+            : scope.size === 1 ? `Buscar en ${[...scope][0].toLowerCase()}` : scope.size ? `Buscar en ${[...scope].map(x => x.toLowerCase()).join(', ')}` : 'Marque qué quiere buscar';
         searchBox.hidden = false;
         searchInput.setAttribute('aria-expanded', 'true');
     }
@@ -1239,7 +1331,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function generateReport() {
         const r = currentReport();
         if (!r) return;
-        if (!window.jspdf) { showToast('No se pudo cargar la librería de PDF. Revisá tu conexión y recargá.', 'error'); return; }
+        if (!window.jspdf) { showToast('No se pudo cargar la librería de PDF. Revise su conexión y recargue la página.', 'error'); return; }
         const blob = makePdf(r);
         const report = {
             id: newId('rep'), name: reportNames[r.type], period: r.period,

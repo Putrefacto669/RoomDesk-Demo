@@ -2539,3 +2539,95 @@ tr.row-flash td { animation: row-flash 2.4s ease-out; }
     .sidebar-header h2 { font-size: 22px; min-width: 0; }
     .sidebar-header h2 img { height: 36px; }
 }
+
+/* ==========================================================================
+   TARJETAS DEL DÍA (versión de José) CON LA PALETA MERINO
+   ========================================================================== */
+.dashboard-cards { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.card-icon.t-ice { background: linear-gradient(135deg, #2b6488 0%, #3a779e 100%); }
+.card-icon.t-rose { background: linear-gradient(135deg, #4b7a53 0%, #7aa881 100%); }
+.card-icon.t-navy { background: linear-gradient(135deg, #a63f37 0%, #c96e63 100%); }
+.card-icon.t-teal { background: linear-gradient(135deg, #b07f36 0%, #d3a763 100%); }
+.card-sub {
+    margin: -6px 0 0;
+    font-size: 12.5px;
+    color: var(--text-sub);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.card-sub.warn {
+    color: var(--warning-color);
+    font-weight: 600;
+}
+
+.card-sub.warn::before {
+    content: '⚠ ';
+}
+
+/* ==========================================================================
+   LIMPIEZA (HOUSEKEEPING) Y RESERVA DESDE EL GANTT
+   ========================================================================== */
+.badge-status.hk-clean { background: rgba(96, 142, 102, 0.12); color: var(--success-color); border-color: rgba(96, 142, 102, 0.26); }
+.badge-status.hk-dirty { background: rgba(255, 159, 10, 0.12); color: var(--warning-color); border-color: rgba(255, 159, 10, 0.28); }
+
+.hk-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--success-color);
+    flex-shrink: 0;
+}
+.hk-dot.dirty { background: var(--warning-color); }
+.gantt-legend .hk-dot { width: 9px; height: 9px; }
+
+.hk-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    width: fit-content;
+    padding: 1px 7px 1px 5px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--text-sub);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+.hk-toggle.dirty { color: var(--warning-color); background: rgba(255, 159, 10, 0.12); }
+.hk-toggle:hover { border-color: var(--glass-border); background: var(--glass-bg); }
+.hk-toggle:focus-visible { outline: 2px solid var(--icon-active); outline-offset: 1px; }
+
+.gantt-track.bookable { cursor: pointer; }
+.gantt-cell.past { background-image: linear-gradient(rgba(127, 127, 127, 0.06), rgba(127, 127, 127, 0.06)); }
+
+.gantt-ghost {
+    position: absolute;
+    top: 5px;
+    bottom: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px dashed var(--icon-active);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--icon-active) 12%, transparent);
+    color: var(--icon-active);
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.gantt-hint { margin-left: auto; font-style: italic; }
+@media (max-width: 768px) {
+    .gantt-hint { margin-left: 0; }
+    .hk-toggle { font-size: 0; gap: 0; padding: 3px; }
+}
+.gantt-room-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }

@@ -3,7 +3,7 @@
    ========================================================================== */
 
 /* ==========================================================================
-   VARIABLES DE DISEÑO (DEFAULT: DARK MODE — Merino azul noche)
+   VARIABLES DE DISEÑO (DEFAULT: DARK MODE — Merino azul noche; claro: Merino crema)
    ========================================================================== */
 :root {
   --bg-color: #17222c;
@@ -18,6 +18,8 @@
   
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif;
   --font-display: 'Sora', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-logo: 'Gluten', 'Sora', sans-serif;
+  --brand: #86b3cf;
 
   --text-main: #F5EEDD;
   --text-sub: #aab6bf;
@@ -31,18 +33,11 @@
   --accent: #9cc6df;
   --accent-2: #86b3cf;
   --accent-glow: rgba(134, 179, 207, 0.22);
+  --on-accent: #17222c;
   --avatar-circle-bg: #22364a;
   
   --error-color: #eb9a90;
   --error-glow: rgba(235, 154, 144, 0.3);
-
-  --font-logo: 'Gluten', 'Sora', sans-serif;
-  --brand: #86b3cf;
-  --success: #9cc9a0;
-  --panel-bg: #1d2c38;
-  --panel-text: #F5EEDD;
-  --panel-sub: #aab6bf;
-  --panel-line: rgba(245, 238, 221, 0.12);
 
   --input-line: rgba(255, 255, 255, 0.14);
   --input-line-focus: var(--accent);
@@ -74,16 +69,11 @@ body.light-mode {
   --accent: #2b6488;
   --accent-2: #3a779e;
   --accent-glow: rgba(58, 119, 158, 0.18);
+  --on-accent: #ffffff;
   --avatar-circle-bg: #dbe8ef;
   
   --error-color: #a63f37;
   --error-glow: rgba(166, 63, 55, 0.2);
-
-  --success: #3f6b47;
-  --panel-bg: #f0e6cf;
-  --panel-text: #24384a;
-  --panel-sub: #576470;
-  --panel-line: rgba(36, 56, 74, 0.14);
 
   --input-line: rgba(0, 0, 0, 0.2);
   --input-line-focus: var(--accent);
@@ -208,10 +198,10 @@ body:not(.light-mode) .moon-icon {
    PANEL IZQUIERDO DE PRESENTACIÓN
    ========================================================================== */
 .left-panel {
-  width: 300px;
+  width: 340px;
   flex-shrink: 0;
-  background: var(--panel-bg);
-  border-right: 1px solid var(--panel-line);
+  background: #17222c;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
   padding: 2.5rem 2rem;
   display: flex;
   flex-direction: column;
@@ -220,16 +210,14 @@ body:not(.light-mode) .moon-icon {
   overflow: hidden;
 }
 
-/* Blobs decorativos del panel (Merino) */
+/* Blobs decorativos del panel (bosque + dorado) */
 .left-panel::before {
   content: '';
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(circle 160px at 15% 20%, rgba(134, 179, 207, 0.22), transparent),
-    radial-gradient(circle 130px at 85% 85%, rgba(134, 179, 207, 0.14), transparent);
+  background: linear-gradient(180deg, rgba(23, 34, 44, 0.05) 0%, rgba(23, 34, 44, 0.35) 35%, rgba(23, 34, 44, 0.86) 62%, rgba(23, 34, 44, 0.94) 100%);
   pointer-events: none;
-  z-index: 0;
+  z-index: 1;
 }
 
 .lp-inner {
@@ -244,22 +232,32 @@ body:not(.light-mode) .moon-icon {
 .lp-brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .lp-brand-icon {
-  display: block;
-  width: auto;
-  height: 58px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #3a779e 0%, #86b3cf 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  filter: drop-shadow(0 4px 10px rgba(36, 56, 74, 0.25));
+  box-shadow: 0 4px 14px rgba(58, 119, 158, 0.4);
+}
+
+
+.lp-brand-icon svg {
+  width: 20px;
+  height: 20px;
 }
 
 .lp-brand-name {
   font-size: 2rem;
   font-weight: 900;
   line-height: 1.1;
-  color: var(--brand);
+  color: #F5EEDD;
   font-family: var(--font-logo);
 }
 
@@ -268,8 +266,8 @@ body:not(.light-mode) .moon-icon {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  background: rgba(134, 179, 207, 0.1);
-  border: 1px solid rgba(134, 179, 207, 0.24);
+  background: rgba(134, 179, 207, 0.16);
+  border: 1px solid rgba(134, 179, 207, 0.35);
   border-radius: 20px;
   padding: 5px 12px;
   width: fit-content;
@@ -279,13 +277,13 @@ body:not(.light-mode) .moon-icon {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--brand);
   flex-shrink: 0;
 }
 
 .lp-badge span {
   font-size: 0.72rem;
-  color: var(--accent);
+  color: #CFE4EF;
   font-weight: 500;
   font-family: var(--font-sans);
   white-space: nowrap;
@@ -320,8 +318,8 @@ body:not(.light-mode) .moon-icon {
   height: 34px;
   flex-shrink: 0;
   border-radius: 9px;
-  background: rgba(134, 179, 207, 0.16);
-  border: 1px solid var(--panel-line);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -342,7 +340,7 @@ body:not(.light-mode) .moon-icon {
 .lp-feat-title {
   font-size: 0.82rem;
   font-weight: 500;
-  color: var(--panel-text);
+  color: rgba(255, 255, 255, 0.78);
   font-family: var(--font-sans);
 }
 
@@ -358,7 +356,7 @@ body:not(.light-mode) .moon-icon {
   color: rgba(255, 255, 255, 0.15);
   font-family: var(--font-sans);
   padding-top: 1rem;
-  border-top: 1px solid var(--panel-line);
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 /* Mobile: ocultar panel, split-layout transparente */
@@ -397,7 +395,7 @@ body:not(.light-mode) .moon-icon {
 }
 
 /* ==========================================================================
-   CONTENEDOR DEL AVATAR & PROPIEDADES SVG (CORREGIDO PARA GSAP)
+   CONTENEDOR DEL AVATAR (CAPI)
    ========================================================================== */
 form .svgContainer {
   position: relative;
@@ -440,14 +438,95 @@ form .svgContainer .mySVG {
   transition: fill 0.4s ease;
 }
 
-/* Puntos de pivote para animaciones GSAP de los brazos */
-form .svgContainer .armL {
-  transform-origin: top left;
+/* ==========================================================================
+   EL YETI DE ROOMDESK — mascota del login
+   Estados (clases en .mySVG): is-typing, is-cover, is-happy, is-error,
+   is-sleep, is-welcome. La mirada se mueve con variables --lx / --ly.
+   ========================================================================== */
+.yeti { --lx: 0px; --ly: 0px; overflow: hidden; }
+.yeti * { transform-box: view-box; }
+.yeti .fur { fill: #e1f3ff; }
+.yeti .skin { fill: #8ab6d6; }
+.yeti .outline, .yeti .line, .yeti .line path {
+  stroke: #0a192f; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round;
+}
+.yeti .line, .yeti .line path { fill: none; }
+.yeti .y-nose { fill: #0a192f; }
+.yeti .y-sweat { fill: #9fd3f0; stroke: #0a192f; stroke-width: 1.5; opacity: 0; transition: opacity .3s ease; }
+.yeti .y-zzz path { fill: none; stroke: #2b6488; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.yeti .y-sparkles { fill: #86b3cf; stroke: #2b6488; stroke-width: 1; }
+.yeti .y-zzz, .yeti .y-sparkles, .yeti .y-eyes-happy, .yeti .y-eyes-closed, .yeti .y-brows,
+.yeti .y-mouth-open, .yeti .y-mouth-flat { opacity: 0; transition: opacity .25s ease; }
+
+/* Mirada: la cabeza acompaña un poco, los ojos más */
+.yeti .y-head { transform-origin: 100px 140px; transform: translate(calc(var(--lx) * .35), calc(var(--ly) * .3)); transition: transform .6s cubic-bezier(.2,.9,.3,1); }
+.yeti .y-eyes-open { transform: translate(calc(var(--lx) * .8), calc(var(--ly) * .8)); transition: transform .5s cubic-bezier(.2,.9,.3,1); }
+.yeti .y-snout { transform: translate(calc(var(--lx) * .5), calc(var(--ly) * .4)); transition: transform .6s cubic-bezier(.2,.9,.3,1); }
+.yeti .y-fringe { transform: translateX(calc(var(--lx) * .25)); transition: transform .6s cubic-bezier(.2,.9,.3,1); }
+.yeti .y-eye { animation: yeti-blink 5s infinite; }
+.yeti .y-eyeL { transform-origin: 85.5px 78.5px; }
+.yeti .y-eyeR { transform-origin: 114.5px 78.5px; }
+@keyframes yeti-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+
+/* Tapar los ojos (campo de contraseña): los brazos suben desde abajo */
+.yeti .y-arm { transform-box: fill-box; transition: transform .45s cubic-bezier(.3,1.2,.5,1); }
+.yeti .y-armL { transform-origin: top left; transform: translate(-93px, 220px) rotate(105deg); }
+.yeti .y-armR { transform-origin: top right; transform: translate(-93px, 220px) rotate(-105deg); transition-delay: .06s; }
+.yeti.is-cover .y-armL, .yeti.is-cover .y-armR { transform: translate(-93px, 2px) rotate(0); }
+.yeti .y-eyes { transition: opacity .15s ease .15s; }
+.yeti.is-cover .y-eyes { opacity: 0; }
+.yeti.is-cover .y-mouth-smile { opacity: 0; }
+.yeti.is-cover .y-mouth-flat { opacity: 1; }
+
+/* Saludo al entrar (y boca abierta si escribe el usuario correcto) */
+.yeti .y-wave { transform: translateY(110px); transform-origin: 165px 200px; transition: transform .5s cubic-bezier(.3,1.3,.5,1); }
+.yeti.is-welcome .y-wave { transform: translateY(0); animation: yeti-wave .5s ease-in-out .5s 3 alternate; }
+@keyframes yeti-wave { from { transform: rotate(0); } to { transform: rotate(-10deg); } }
+.yeti.is-welcome .y-mouth-smile, .yeti.is-happy .y-mouth-smile { opacity: 0; }
+.yeti.is-welcome .y-mouth-open, .yeti.is-happy .y-mouth-open { opacity: 1; }
+
+/* Escribiendo: deja de parpadear y levanta el flequillo */
+.yeti.is-typing .y-eye { animation: none; }
+.yeti.is-typing .y-fringe { transform: translate(calc(var(--lx) * .25), -2px); }
+
+/* Entrada correcta */
+.yeti.is-happy .y-eyes-open { opacity: 0; }
+.yeti.is-happy .y-eyes-happy, .yeti.is-happy .y-sparkles { opacity: 1; }
+.yeti.is-happy { animation: yeti-hop .5s ease; }
+@keyframes yeti-hop { 40% { transform: translateY(-8px); } }
+
+/* Error: frunce las cejas, suda y niega con la cabeza */
+.yeti.is-error .y-brows { opacity: 1; }
+.yeti.is-error .y-mouth-smile { opacity: 0; }
+.yeti.is-error .y-mouth-flat, .yeti.is-error .y-sweat { opacity: 1; }
+.yeti.is-error .y-head { animation: yeti-no .5s ease; }
+@keyframes yeti-no { 20%, 60% { transform: translateX(-5px) rotate(-3deg); } 40%, 80% { transform: translateX(5px) rotate(3deg); } }
+
+/* Dormido tras un rato sin actividad */
+.yeti.is-sleep .y-eyes-open { opacity: 0; }
+.yeti.is-sleep .y-eyes-closed, .yeti.is-sleep .y-zzz { opacity: 1; }
+.yeti.is-sleep .y-head { animation: yeti-breathe 3.5s ease-in-out infinite; }
+.yeti.is-sleep .y-zzz { animation: yeti-zzz 2.5s ease-in-out infinite; }
+@keyframes yeti-breathe { 50% { transform: translateY(3px); } }
+@keyframes yeti-zzz { 0% { transform: translateY(4px); } 50% { transform: translateY(-4px); } 100% { transform: translateY(4px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .yeti *, .yeti { animation: none !important; transition-duration: .01s !important; }
 }
 
-form .svgContainer .armR {
-  transform-origin: top right;
+/* Escudito de RoomDesk */
+.lp-brand { gap: 12px; }
+.lp-brand-icon {
+  display: block; width: auto; height: 58px; flex-shrink: 0;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
 }
+.form-brand { display: none; }
+@media (max-width: 479px) {
+  .form-brand { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 52px 0 1.2em; }
+  .form-brand img { height: 46px; width: auto; filter: drop-shadow(0 3px 8px rgba(36, 56, 74, 0.25)); }
+  .form-brand span { font: 900 1.9rem/1.1 var(--font-logo); color: var(--brand); }
+}
+
 
 /* ==========================================================================
    INPUT GROUPS & CAMPOS DE TEXTO
@@ -625,11 +704,11 @@ form button {
   display: block;
   width: 100%;
   height: 58px;
-  background: linear-gradient(135deg, #2b6488 0%, #3a779e 100%);
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
   border: none;
   border-radius: 16px;
   font-size: 1.05rem;
-  color: #ffffff;
+  color: var(--on-accent);
   font-weight: 600;
   font-family: var(--font-sans);
   cursor: pointer;
@@ -748,18 +827,216 @@ body.light-mode .toggle-password:hover {
 /* ==========================================================================
    DEMO — ajustes de legibilidad y pantallas bajas
    ========================================================================== */
-.lp-tagline { color: var(--panel-sub); }
-.lp-feat-sub, .lp-footer { color: var(--panel-sub); }
+.lp-tagline { color: rgba(245, 238, 221, 0.85); }
+.lp-feat-sub, .lp-footer { color: rgba(245, 238, 221, 0.7); }
 
-@media (max-height: 640px) and (min-width: 480px) {
+/* Si la tarjeta no cabe en la pantalla (laptops de 768px o menos), se
+   puede hacer scroll; si cabe, sigue centrada gracias a margin: auto. */
+@media (min-width: 480px) {
   html, body { overflow-y: auto; }
   body { align-items: flex-start; padding-block: 16px; }
+  .split-layout { margin-block: auto; }
 }
 
-/* Logo arriba del yeti, solo en celular */
-.form-brand { display: none; }
+/* ==========================================================================
+   DATOS DE LA DEMO, AYUDA Y CONTACTO
+   ========================================================================== */
+.lp-soon {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(134, 179, 207, 0.2);
+  color: #CFE4EF;
+  font-size: 0.65rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.demo-hint {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px dashed var(--accent);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: var(--text-main);
+  font-size: 0.88rem;
+}
+.demo-hint p { margin: 0; }
+.demo-hint strong { color: var(--accent); }
+
+form button.demo-fill {
+  display: inline-block;
+  width: auto;
+  height: auto;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  box-shadow: none;
+}
+
+.login-help {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: 0.82rem;
+}
+.login-help a, .contact-site {
+  color: var(--text-sub);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.login-help a:hover, .contact-site:hover { color: var(--accent); }
+
+.contact {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(127, 127, 127, 0.2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.contact-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+.contact-wa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 48px;
+  border-radius: 14px;
+  background: #1f8f4e;
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.95rem;
+  text-decoration: none;
+  transition: filter 0.2s, transform 0.1s;
+}
+.contact-wa svg { width: 20px; height: 20px; }
+.contact-wa:hover { filter: brightness(1.08); }
+.contact-wa:active { transform: scale(0.98); }
+.contact-site { font-size: 0.82rem; }
+.login-help a:focus-visible, .contact a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Volver a la presentación (arriba a la izquierda, frente al botón de tema) */
+.back-link {
+  position: absolute;
+  top: calc(20px + env(safe-area-inset-top));
+  left: calc(20px + env(safe-area-inset-left));
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  padding: 0 16px 0 10px;
+  border-radius: 999px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--text-main);
+  font: 500 0.85rem var(--font-sans);
+  text-decoration: none;
+}
+.back-link svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.back-link:hover { border-color: var(--accent); color: var(--accent); }
+.back-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ==========================================================================
+   VIDEO DE FONDO — Semuc Champey
+   ========================================================================== */
+.bg-video,
+.bg-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.bg-video {
+  object-fit: cover;
+  background: var(--bg-color) url("media/semuc-poster.jpg") center / cover no-repeat;
+}
+
+/* Capa bosque para que el texto se lea sobre el video */
+.bg-overlay {
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(23, 34, 44, 0.05), rgba(23, 34, 44, 0.45) 80%),
+    linear-gradient(180deg, rgba(23, 34, 44, 0.15), rgba(23, 34, 44, 0.35));
+  transition: background 0.4s ease;
+}
+
+body.light-mode .bg-overlay {
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(245, 238, 221, 0.05), rgba(245, 238, 221, 0.45) 80%),
+    linear-gradient(180deg, rgba(245, 238, 221, 0.1), rgba(245, 238, 221, 0.3));
+}
+
+/* Tarjeta de cristal encima del video */
+#loginForm {
+  background: rgba(23, 34, 44, 0.72);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+  backdrop-filter: blur(16px) saturate(1.1);
+}
+
+body.light-mode #loginForm {
+  background: rgba(255, 252, 244, 0.86);
+}
+
+.left-panel {
+  justify-content: flex-end;
+}
+
+/* El video de Semuc es vertical (480 × 1040): en el panel izquierdo se ve a su tamaño, nítido.
+   El fondo usa el mismo video desenfocado a propósito, solo como ambiente. */
+.panel-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  z-index: 0;
+}
+.lp-inner { z-index: 2; }
+.bg-video {
+  filter: blur(22px) saturate(1.15) brightness(0.92);
+  transform: scale(1.12);
+}
 @media (max-width: 479px) {
-  .form-brand { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 1.4em; }
-  .form-brand img { height: 46px; width: auto; filter: drop-shadow(0 3px 8px rgba(36, 56, 74, 0.25)); }
-  .form-brand span { font: 900 1.9rem/1.1 var(--font-logo); color: var(--brand); }
+  .bg-video { filter: none; transform: none; }
+}
+
+
+/* Móvil: el video vertical llena la pantalla, el form deja verlo */
+@media (max-width: 479px) {
+  #loginForm {
+    position: relative;
+    z-index: 1; /* sin esto el video fijo se pinta encima del fondo del formulario */
+    background: linear-gradient(180deg, rgba(23, 34, 44, 0) 0%, rgba(23, 34, 44, 0.55) 17%, rgba(23, 34, 44, 0.9) 32%, rgba(23, 34, 44, 0.94) 100%);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  body.light-mode #loginForm {
+    background: linear-gradient(180deg, rgba(245, 238, 221, 0) 0%, rgba(245, 238, 221, 0.7) 17%, rgba(245, 238, 221, 0.93) 32%, rgba(245, 238, 221, 0.96) 100%);
+  }
 }
