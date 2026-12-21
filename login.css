@@ -1040,3 +1040,14 @@ body.light-mode #loginForm {
     background: linear-gradient(180deg, rgba(245, 238, 221, 0) 0%, rgba(245, 238, 221, 0.7) 17%, rgba(245, 238, 221, 0.93) 32%, rgba(245, 238, 221, 0.96) 100%);
   }
 }
+
+/* Cuentas de la demo: una por hotel */
+.demo-hint { display: block; padding: 12px 12px 8px; }
+.dh-title { margin: 0 0 8px; font-weight: 600; }
+.dh-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.dh-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--glass-border); }
+.dh-list li:first-child { border-top: 0; }
+.dh-hotel { display: grid; line-height: 1.2; min-width: 0; }
+.dh-hotel b { font-size: .84rem; }
+.dh-hotel small { font-size: .74rem; opacity: .75; }
+.dh-list code { font: 600 .8rem ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); white-space: nowrap; }

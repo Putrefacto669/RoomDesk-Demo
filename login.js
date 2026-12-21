@@ -1,8 +1,14 @@
 // ==========================================================================
 // LOGIN DE LA DEMO — el yeti de RoomDesk
 // ==========================================================================
-const DEMO_USER = 'admin';
-const DEMO_PASS = '1234';
+// Una cuenta por hotel de ejemplo (los mismos hoteles del motor de reservas).
+// Son de demostración y están a la vista en el login: no protegen nada real.
+const ACCOUNTS = [
+  { user: 'admin', pass: '1234', hotel: 'hotel-ejemplo', name: 'Hotel Ejemplo' },
+  { user: 'posada', pass: '2345', hotel: 'posada-ejemplo', name: 'Posada Ejemplo' },
+  { user: 'lago', pass: '3456', hotel: 'casa-lago-ejemplo', name: 'Casa del Lago Ejemplo' },
+  { user: 'selva', pass: '4567', hotel: 'lodge-selva-ejemplo', name: 'Lodge Selva Ejemplo' },
+];
 
 // ==========================================================================
 // 1. REFERENCIAS A ELEMENTOS DEL DOM
@@ -82,7 +88,7 @@ wake();
 function onEmailInput() {
   lookAtCaret();
   // Si escribe el usuario correcto, el yeti sonríe con la boca abierta
-  setState('is-welcome', email.value.trim().toLowerCase() === DEMO_USER);
+  setState('is-welcome', ACCOUNTS.some(a => a.user === email.value.trim().toLowerCase()));
 }
 
 function onEmailFocus(e) {
@@ -272,7 +278,8 @@ loginForm.addEventListener('submit', (e) => {
     return;
   }
 
-  if (user !== DEMO_USER || pass !== DEMO_PASS) {
+  const account = ACCOUNTS.find(a => a.user === user && a.pass === pass);
+  if (!account) {
     showLoginError('Usuario o contraseña incorrectos');
     uncoverEyes();
     password.value = '';
@@ -280,18 +287,23 @@ loginForm.addEventListener('submit', (e) => {
     return;
   }
 
-  try { sessionStorage.setItem('roomdesk_demo_session', '1'); } catch (err) { }
+  try {
+    sessionStorage.setItem('roomdesk_demo_session', '1');
+    sessionStorage.setItem('roomdesk_demo_hotel', account.hotel);
+    sessionStorage.setItem('roomdesk_demo_user', account.user);
+  } catch (err) { }
   uncoverEyes();
-  showLoginSuccess('admin');
+  showLoginSuccess(`${account.user} · ${account.name}`);
 });
 
 // Botón "Completar por mí": llena los datos de la demo
-document.querySelector('#fillDemo')?.addEventListener('click', () => {
-  email.value = DEMO_USER;
+document.querySelectorAll('.demo-fill[data-user]').forEach(btn => btn.addEventListener('click', () => {
+  email.value = btn.dataset.user;
   email.parentElement.classList.add('focusWithText');
-  password.value = DEMO_PASS;
+  password.value = btn.dataset.pass;
+  onEmailInput();
   document.querySelector('#login').focus();
-});
+}));
 
 // ==========================================================================
 // 8. MANEJO DE TECLAS (ACCESIBILIDAD)

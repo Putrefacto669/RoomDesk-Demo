@@ -11,9 +11,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=Gluten:wght@800;900&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" href="img/favicon.png">
-  <link rel="stylesheet" href="login.css?v=3">
+  <link rel="stylesheet" href="login.css?v=4">
 
-  <script defer src="login.js?v=3"></script>
+  <script defer src="login.js?v=4"></script>
 </head>
 
 <body>
@@ -324,8 +324,13 @@
 
         <!-- Datos de acceso de la demo -->
         <div class="demo-hint" id="demoHint">
-          <p>Demo: usuario <strong>admin</strong>, clave <strong>1234</strong></p>
-          <button type="button" id="fillDemo" class="demo-fill">Completar por mí</button>
+          <p class="dh-title">Demo: cada hotel tiene su cuenta</p>
+          <ul class="dh-list">
+            <li><span class="dh-hotel"><b>Hotel Ejemplo</b><small>Lanquín</small></span><code>admin · 1234</code><button type="button" class="demo-fill" data-user="admin" data-pass="1234" aria-label="Completar con la cuenta de Hotel Ejemplo">Usar</button></li>
+            <li><span class="dh-hotel"><b>Posada Ejemplo</b><small>Antigua</small></span><code>posada · 2345</code><button type="button" class="demo-fill" data-user="posada" data-pass="2345" aria-label="Completar con la cuenta de Posada Ejemplo">Usar</button></li>
+            <li><span class="dh-hotel"><b>Casa del Lago Ejemplo</b><small>Atitlán</small></span><code>lago · 3456</code><button type="button" class="demo-fill" data-user="lago" data-pass="3456" aria-label="Completar con la cuenta de Casa del Lago Ejemplo">Usar</button></li>
+            <li><span class="dh-hotel"><b>Lodge Selva Ejemplo</b><small>Petén</small></span><code>selva · 4567</code><button type="button" class="demo-fill" data-user="selva" data-pass="4567" aria-label="Completar con la cuenta de Lodge Selva Ejemplo">Usar</button></li>
+          </ul>
         </div>
 
         <!-- Ayuda -->

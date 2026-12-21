@@ -30,8 +30,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Los hoteles de ejemplo vienen de hoteles.js, el mismo archivo del motor de reservas
     // (Booking-Roomdesk). Si no carga, la demo usa los datos de Hotel Ejemplo de abajo.
     const HOTELS = window.RD_HOTELS || null;
-    const PANEL_HOTEL_KEY = 'roomdesk_panel_hotel';
-    const readPref = () => { try { return localStorage.getItem(PANEL_HOTEL_KEY); } catch (e) { return null; } };
+    // Cada hotel tiene su cuenta en el login; el login deja anotado cuál se usó.
+    const readSession = k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
+    const readPref = () => readSession('roomdesk_demo_hotel');
+    const USER = readSession('roomdesk_demo_user') || 'admin';
     const HOTEL = HOTELS ? HOTELS.pick(readPref()) : null;
     const HOTEL_ID = HOTEL ? HOTEL.id : 'hotel-ejemplo';
     const HOTEL_NAME = HOTEL ? HOTEL.name : 'Hotel Ejemplo';
@@ -145,27 +147,14 @@ document.addEventListener('DOMContentLoaded', () => {
     // Reportes hace lo mismo con los canales.
     const kind = () => ({ Dashboard: 'Reservaciones', Reportes: 'Config. Canal' }[currentSection] || currentSection);
 
-    document.querySelectorAll('.user-name').forEach(el => el.textContent = 'admin');
+    document.querySelectorAll('.user-name').forEach(el => el.textContent = USER);
     document.querySelectorAll('.user-role').forEach(el => el.textContent = HOTEL_NAME);
     document.title = `RoomDesk — Versión de prueba (${HOTEL_NAME})`;
-    $('crud-title').textContent = 'Bienvenido, admin';
-
-    // Selector de hotel: cada hotel tiene sus habitaciones, reservas y reservas web.
-    const hotelSwitch = $('hotel-switch');
-    if (HOTELS && hotelSwitch) {
-        hotelSwitch.innerHTML = HOTELS.HOTELS.map(h => `<option value="${h.id}"${h.id === HOTEL_ID ? ' selected' : ''}>${esc(h.name)} · ${esc(h.short)}</option>`).join('');
-        hotelSwitch.closest('.hotel-switch').hidden = false;
-        hotelSwitch.addEventListener('change', async () => {
-            const to = HOTELS.pick(hotelSwitch.value);
-            if (!await confirmAction(`Se abre ${to.name}. Los cambios que hizo en este hotel se pierden (las reservas web quedan guardadas).`, { title: '¿Cambiar de hotel?', okText: 'Cambiar' })) { hotelSwitch.value = HOTEL_ID; return; }
-            try { localStorage.setItem(PANEL_HOTEL_KEY, to.id); } catch (e) { }
-            location.reload();
-        });
-    }
+    $('crud-title').textContent = `Bienvenido, ${USER}`;
 
     $('logout-btn').addEventListener('click', async () => {
         if (!await confirmAction('Los cambios que hizo en la demo se van a perder.', { title: '¿Cerrar sesión?', okText: 'Cerrar sesión' })) return;
-        try { sessionStorage.removeItem('roomdesk_demo_session'); } catch (e) { }
+        try { ['roomdesk_demo_session', 'roomdesk_demo_hotel', 'roomdesk_demo_user'].forEach(k => sessionStorage.removeItem(k)); } catch (e) { }
         window.location.href = 'index.html';
     });
 
@@ -330,10 +319,10 @@ document.addEventListener('DOMContentLoaded', () => {
     logEvent('Habitaciones', 'Edición', 'Habitación 202 (Triple)', 'Estado: En servicio → Mantenimiento', at(iso(-1), 8, 32));
     billingData.forEach((b, i) => logEvent('Consumo', 'Alta', DESCRIBE.Consumo(b), b.category, at(b.date, 13 + i, 5 + i * 11)));
     logEvent('Reservaciones', 'Edición', DESCRIBE.Reservaciones(reservationsData[0]), 'Estado: Pendiente → Confirmada', at(iso(-1), 17, 48));
-    // Sesiones de usuarios: ayer entró y salió la recepción; hoy entró admin.
-    logEvent('Usuarios', 'Ingreso', 'admin inició sesión', 'Turno de la mañana', at(iso(-1), 7, 52));
-    logEvent('Usuarios', 'Salida', 'admin cerró sesión', 'Fin del turno', at(iso(-1), 22, 6));
-    logEvent('Usuarios', 'Ingreso', 'admin inició sesión', 'Desde este navegador');
+    // Sesiones de usuarios: ayer entró y salió la recepción; hoy entró la cuenta de este hotel.
+    logEvent('Usuarios', 'Ingreso', `${USER} inició sesión`, 'Turno de la mañana', at(iso(-1), 7, 52));
+    logEvent('Usuarios', 'Salida', `${USER} cerró sesión`, 'Fin del turno', at(iso(-1), 22, 6));
+    logEvent('Usuarios', 'Ingreso', `${USER} inició sesión`, `${HOTEL_NAME} · desde este navegador`);
 
     // Ningún movimiento de ejemplo puede quedar en el futuro (por ejemplo, si se abre la demo temprano).
     historyData.forEach((h, i) => { if (h.at > new Date()) h.at = new Date(Date.now() - (historyData.length - i) * 6 * 60000); });
@@ -446,7 +435,7 @@ document.addEventListener('DOMContentLoaded', () => {
             empty: 'No hay movimientos de este tipo.',
             head: ['Fecha y hora', 'Tipo', 'Movimiento', 'Detalle', 'Usuario'],
             rows: () => [...historyData].sort((a, b) => b.at - a.at).filter(h => historyFilter === 'Todos' || h.type === historyFilter)
-                .map(h => [null, `<td>${fmtStamp(h.at)}<span class="cell-subtext">${fmtTime(h.at)}</span></td><td><span class="badge-channel">${esc(h.type)}</span></td><td>${badge(ACTION_BADGE[h.action], h.action)}</td><td><strong>${esc(h.text)}</strong>${h.detail ? `<span class="cell-subtext">${esc(h.detail)}</span>` : ''}</td><td>admin</td>`]),
+                .map(h => [null, `<td>${fmtStamp(h.at)}<span class="cell-subtext">${fmtTime(h.at)}</span></td><td><span class="badge-channel">${esc(h.type)}</span></td><td>${badge(ACTION_BADGE[h.action], h.action)}</td><td><strong>${esc(h.text)}</strong>${h.detail ? `<span class="cell-subtext">${esc(h.detail)}</span>` : ''}</td><td>${esc(USER)}</td>`]),
         },
     };
 
