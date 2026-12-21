@@ -349,6 +349,8 @@ document.addEventListener('DOMContentLoaded', () => {
         reservationsData.push(r);
         return r;
     }
+    // Reservas web de ejemplo (las mismas que muestra "Mi reserva" en el motor).
+    if (HOTELS && HOTELS.seedSamples) HOTELS.seedSamples();
     readWeb().forEach(b => {
         const r = addWeb(b);
         if (r) logEvent('Reservaciones', 'Alta', DESCRIBE.Reservaciones(r), `Reserva web ${b.code} · ${webPay(b)}`, new Date(b.createdAt || Date.now()));
