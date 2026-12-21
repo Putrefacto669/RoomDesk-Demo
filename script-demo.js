@@ -342,7 +342,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function addWeb(b) {
         if (!roomsData.some(r => r.id === b.roomId) || reservationsData.some(r => r.webCode === b.code)) return null;
         const gid = 'gw-' + b.code, g = b.guest || {};
-        guestsData.push({ id: gid, name: g.name || 'Huésped web', email: g.email || '', country: g.country || 'GT', phone: g.phone || '', docType: g.docType, doc: g.doc || '' });
+        guestsData.push({ id: gid, name: g.name || 'Huésped web', gender: g.gender || '', email: g.email || '', country: g.country || 'GT', phone: g.phone || '', docType: g.docType, doc: g.doc || '' });
         const n = Math.max(1, daysBetween(b.checkin, b.checkout));
         // En dormitorios el precio de la noche incluye todas las camas reservadas.
         const r = { id: 'web-' + b.code, webCode: b.code, guestId: gid, roomId: b.roomId, price: Math.round(b.total / n * 100) / 100, checkin: b.checkin, checkout: b.checkout, channel: 'Directo Web', status: b.status };
@@ -727,7 +727,7 @@ document.addEventListener('DOMContentLoaded', () => {
             Huéspedes: () => {
                 const stays = reservationsData.filter(x => x.guestId === r.id);
                 return ['Ficha del Huésped',
-                    item('Nombre Completo', esc(r.name), true) + item('Documento', esc(docOf(r))) + item('Correo', esc(r.email)) + item('Teléfono', esc(phoneOf(r) || '—')) +
+                    item('Nombre Completo', esc(r.name), true) + (r.gender ? item('Género', esc(r.gender)) : '') + item('Documento', esc(docOf(r))) + item('Correo', esc(r.email)) + item('Teléfono', esc(phoneOf(r) || '—')) +
                     item('Reservaciones', stays.map(x => `Hab. ${esc(roomNumber(x))}: ${fmtDate(x.checkin)} al ${fmtDate(x.checkout)} (${statusNames[x.status].toLowerCase()})`).join('<br>') || 'Ninguna', true)];
             },
             Habitaciones: () => ['Ficha de Habitación',
