@@ -2632,3 +2632,9 @@ tr.row-flash td { animation: row-flash 2.4s ease-out; }
 }
 .gantt-room-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 
+
+/* Habitaciones con la información que ve el huésped en RoomBooking */
+.room-cell { display: inline-flex; align-items: center; gap: 10px; }
+.room-thumb { width: 46px; height: 36px; border-radius: 8px; object-fit: cover; flex: none; background: var(--divider); }
+.room-photo img { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 14px; }
+.perk { display: inline-block; margin: 0 4px 4px 0; padding: 3px 10px; border-radius: 99px; background: var(--input-bg); border: 1px solid var(--divider); font-size: 12px; font-weight: 600; }

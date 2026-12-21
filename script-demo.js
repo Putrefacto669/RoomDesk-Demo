@@ -40,7 +40,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // status: 'Disponible' o 'Mantenimiento'. "Ocupada" se calcula según las reservas.
     // clean: limpieza de la habitación (housekeeping), independiente de la ocupación.
-    let roomsData = HOTEL ? HOTEL.rooms.map(r => ({ ...r })) : [
+    // Las habitaciones se guardan por hotel: lo que se edita acá lo usa el motor de reservas.
+    let roomsData = HOTEL ? HOTELS.roomsOf(HOTEL) : [
         { id: 'r1', number: '101', type: 'Doble', price: 250, status: 'Disponible', clean: true },
         { id: 'r2', number: '102', type: 'Doble', price: 250, status: 'Disponible', clean: false },
         { id: 'r3', number: '103', type: 'Doble', price: 250, status: 'Disponible', clean: true },
@@ -289,6 +290,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const ACTION_BADGE = { Alta: 'arrival', Edición: 'channel', Baja: 'departure', Voucher: 'pending', Ingreso: 'arrival', Salida: 'departure' };
     const roomStateName = s => s === 'Mantenimiento' ? 'Mantenimiento' : 'En servicio';
     const docOf = g => g.doc ? `${g.docType || 'Documento'} · ${g.doc}` : '—';
+    const roomInfo = r => (HOTEL ? HOTELS.typeOf(HOTEL, r.type) : { name: r.type, cap: '', beds: '', size: '', perks: [], blurb: '' });
+    const roomPhoto = (r, w = 330) => { const t = roomInfo(r); return HOTEL && t.photo ? HOTELS.photo(t.photo, w) : null; };
+    const capText = t => t.perBed ? `Por cama · ${t.bedsPerRoom} camas` : t.cap ? `Hasta ${t.cap} ${t.cap === 1 ? 'persona' : 'personas'}` : '—';
     const DESCRIBE = {
         Reservaciones: r => `${guestOf(r).name || '—'} · Hab. ${roomNumber(r)} · ${fmtDate(r.checkin)} al ${fmtDate(r.checkout)}`,
         Huéspedes: g => g.name,
@@ -414,8 +418,8 @@ document.addEventListener('DOMContentLoaded', () => {
         Habitaciones: {
             subtitle: 'Inventario, tarifas y disponibilidad.',
             empty: 'No hay habitaciones registradas.',
-            head: ['Nº Habitación', 'Tipología', 'Precio Base', 'Estado Actual', 'Limpieza', 'Acciones'],
-            rows: () => roomsData.map(r => [r.id, `<td><strong>${esc(r.number)}</strong></td><td>${esc(r.type)}</td><td><strong>${money(r.price)}</strong><span class="cell-subtext">por noche</span></td><td>${roomBadge(r)}</td><td>${cleanBadge(r)}</td>${actions(r.id)}`]),
+            head: ['Habitación', 'Como la ve el huésped', 'Precio Base', 'Estado Actual', 'Limpieza', 'Acciones'],
+            rows: () => roomsData.map(r => [r.id, `<td><span class="room-cell">${roomPhoto(r) ? `<img class="room-thumb" src="${esc(roomPhoto(r).src)}" alt="" loading="lazy">` : ''}<strong>${esc(r.number)}</strong></span></td><td><strong>${esc(roomInfo(r).name)}</strong><span class="cell-subtext">${esc(r.type)} · ${esc(capText(roomInfo(r)))}</span></td><td><strong>${money(r.price)}</strong><span class="cell-subtext">por noche</span></td><td>${roomBadge(r)}</td><td>${cleanBadge(r)}</td>${actions(r.id)}`]),
         },
         Consumo: {
             subtitle: 'Gastos adicionales y minibar.',
@@ -443,6 +447,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function render() {
         syncWeb();
+        if (HOTEL) HOTELS.saveRooms(HOTEL_ID, roomsData);
         const isDashboard = currentSection === 'Dashboard';
         const isReports = currentSection === 'Reportes';
         const s = sections[currentSection];
@@ -730,8 +735,19 @@ document.addEventListener('DOMContentLoaded', () => {
                     item('Nombre Completo', esc(r.name), true) + (r.gender ? item('Género', esc(r.gender)) : '') + item('Documento', esc(docOf(r))) + item('Correo', esc(r.email)) + item('Teléfono', esc(phoneOf(r) || '—')) +
                     item('Reservaciones', stays.map(x => `Hab. ${esc(roomNumber(x))}: ${fmtDate(x.checkin)} al ${fmtDate(x.checkout)} (${statusNames[x.status].toLowerCase()})`).join('<br>') || 'Ninguna', true)];
             },
-            Habitaciones: () => ['Ficha de Habitación',
-                item('Número', esc(r.number)) + item('Tipología', esc(r.type)) + item('Precio por Noche', money(r.price)) + item('Estado Actual', roomBadge(r)) + item('Limpieza', cleanBadge(r))],
+            Habitaciones: () => {
+                const t = roomInfo(r), p = roomPhoto(r, 500);
+                return ['Ficha de Habitación',
+                    (p ? `<div class="detail-item detail-full room-photo"><img src="${esc(p.src)}" alt="Foto de referencia: ${esc(t.name)}"></div>` : '') +
+                    item('Nombre para el huésped', `<strong>${esc(t.name)}</strong>`, true) +
+                    item('Número', esc(r.number)) + item('Tipología', esc(r.type)) +
+                    item('Capacidad', esc(capText(t))) + item('Camas', esc(t.beds || '—')) +
+                    item('Tamaño', esc(t.size || '—')) + item('Precio por Noche', money(r.price) + (t.perBed ? ' por cama' : '')) +
+                    (t.perks && t.perks.length ? item('Comodidades', t.perks.map(x => `<span class="perk">${esc(x)}</span>`).join(' '), true) : '') +
+                    (t.blurb ? item('Descripción', esc(t.blurb), true) : '') +
+                    item('Estado Actual', roomBadge(r)) + item('Limpieza', cleanBadge(r)) +
+                    (HOTEL ? item('En RoomBooking', `<a href="../Booking-Roomdesk/?hotel=${esc(HOTEL_ID)}" target="_blank" rel="noopener">Ver cómo la ve el huésped</a>`, true) : '')];
+            },
             'Config. Canal': () => ['Ficha del Canal',
                 item('Nombre', esc(r.name)) + item('Estado', channelBadge(r))],
             Consumo: () => ['Detalle del Consumo',
