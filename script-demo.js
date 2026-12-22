@@ -1551,6 +1551,7 @@ document.addEventListener('DOMContentLoaded', () => {
         logEvent('Usuarios', 'Ingreso', `${USER} entró como ${role().name}`);
         applyRole();
         showToast(`Ahora ves el panel como ${role().name}.`, 'info');
+        if (!tourSeen()) setTimeout(startTour, 500);
     });
 
     // ============================================================
@@ -2506,6 +2507,119 @@ document.addEventListener('DOMContentLoaded', () => {
     // 9. INICIO
     // ============================================================
     // ============================================================
+    // RECORRIDO GUIADO: la primera vez que se entra con cada rol
+    // ============================================================
+    const TOUR_KEY = 'roomdesk_recorrido_visto';
+    const MENU = '#btn-hamburger'; // en teléfono, lo del menú lateral está detrás de este botón
+    function tourSteps() {
+        const welcome = { title: `Bienvenido a ${HOTEL_NAME}`, text: 'Te muestro lo principal de RoomDesk en un minuto. Podés saltarlo cuando quieras y verlo de nuevo con "Recorrido", abajo en el menú.' };
+        const end = { target: ['.role-switch', MENU], title: 'Probá cada puesto', text: 'Con "Ver como" cambiás a Recepción o Limpieza y ves qué le toca a cada uno. Lo que hagas queda guardado en este navegador; "Reiniciar demo" vuelve a los datos de ejemplo.' };
+        if (ROLE_ID === 'limpieza') return [
+            { ...welcome, text: 'Como Limpieza ves solo el tablero de habitaciones. Te muestro cómo se usa.' },
+            { section: 'Limpieza', target: ['#hk-kpis'], title: 'Cómo va el día', text: 'Cuántas habitaciones faltan limpiar, cuántas están en curso y cuántas ya están listas.' },
+            { section: 'Limpieza', target: ['#hk-board'], title: 'Un paso a la vez', text: 'Cada habitación pasa por Sucia → Limpiando → Limpia. Arriba van las que reciben huésped hoy. La inspección final la hace Recepción.' },
+            end,
+        ];
+        const list = [
+            welcome,
+            { section: 'Dashboard', target: ['#dashboard-cards-section'], title: 'El día en cuatro números', text: 'Ocupación, llegadas, salidas e ingresos del mes. Si una habitación que recibe huésped hoy sigue sucia, te avisa acá.' },
+            { section: 'Dashboard', target: ['#gantt-section'], title: 'El calendario', text: 'Cada barra es una estadía: tocala para ver la cuenta, cobrar o hacer el check-in. Tocá un día libre para reservar ahí mismo. Las rayas rojas son bloqueos.' },
+            { section: 'Dashboard', target: ['#msg-section'], title: 'Mensajes para hoy', text: 'Recordatorios, cobros y agradecimientos que faltan. "Escribir" abre WhatsApp o el correo con el texto listo.' },
+        ];
+        if (can('reports')) list.push({ section: 'Dashboard', target: ['#trends-section'], title: 'Tendencias', text: 'Ocupación, tarifa promedio e ingresos de los últimos 7, 30 o 90 días, comparados con el período anterior, y cuánto vendés directo sin comisión.' });
+        list.push(
+            { target: ['.nav-btn[data-section="Huéspedes"]', MENU], title: 'Huéspedes', text: 'La ficha de cada huésped: cuántas veces vino, cuánto gastó, sus preferencias y notas. Si reserva de nuevo, lo reconoce solo.' },
+            { target: ['.nav-btn[data-section="Limpieza"]', MENU], title: 'Limpieza', text: 'El tablero del personal de limpieza. El check-out deja la habitación sucia sola.' },
+            { target: ['.nav-btn[data-section="Reportes"]', MENU], title: can('reports') ? 'Reportes y cierre de caja' : 'Cierre de caja', text: can('reports') ? 'Reportes en PDF y el cierre de caja del día: contás el efectivo y el panel te dice si cuadra.' : 'Al final del turno contás el efectivo y el panel te dice si cuadra.' },
+            end,
+        );
+        return list;
+    }
+    let tour = null;
+    function tourEls() {
+        if ($('tour-layer')) return;
+        document.body.insertAdjacentHTML('beforeend', `<div class="tour-layer" id="tour-layer" hidden>
+            <div class="tour-spot" id="tour-spot" aria-hidden="true"></div>
+            <div class="tour-card" id="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-text">
+                <p class="tour-count" id="tour-count"></p>
+                <h3 id="tour-title"></h3>
+                <p id="tour-text"></p>
+                <div class="tour-actions"><button type="button" class="link-btn" id="tour-skip">Saltar recorrido</button><span><button type="button" class="btn-secondary" id="tour-prev">Anterior</button><button type="button" class="btn-primary" id="tour-next">Siguiente</button></span></div>
+            </div></div>`);
+        $('tour-next').addEventListener('click', () => tourGo(tour.i + 1));
+        $('tour-prev').addEventListener('click', () => tourGo(tour.i - 1));
+        $('tour-skip').addEventListener('click', () => endTour());
+        $('tour-layer').addEventListener('keydown', e => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endTour(); }
+            else if (e.key === 'ArrowRight') tourGo(tour.i + 1);
+            else if (e.key === 'ArrowLeft') tourGo(tour.i - 1);
+        });
+        trapFocus($('tour-card'));
+        addEventListener('resize', () => tour && tourPlace());
+        addEventListener('scroll', () => tour && tourPlace(), true);
+    }
+    // Visible y dentro de la pantalla (en teléfono el menú lateral queda afuera, a la izquierda).
+    const shown = el => { if (!el || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden' || el.closest('[hidden]')) return false; const r = el.getBoundingClientRect(); return r.right > 0 && r.left < innerWidth; };
+    function tourTarget(step) {
+        for (const sel of step.target || []) { const el = document.querySelector(sel); if (shown(el)) return el; }
+        return null;
+    }
+    function tourPlace() {
+        const step = tour.steps[tour.i], el = tourTarget(step), spot = $('tour-spot'), card = $('tour-card');
+        if (!el) { spot.hidden = true; card.classList.add('center'); card.style.left = card.style.top = ''; return; }
+        const r = el.getBoundingClientRect(), pad = 6, vw = innerWidth, vh = innerHeight;
+        const top = Math.max(4, r.top - pad), left = Math.max(4, r.left - pad);
+        spot.hidden = false;
+        Object.assign(spot.style, { top: `${top}px`, left: `${left}px`, width: `${Math.min(vw - 8, r.width + pad * 2)}px`, height: `${Math.min(vh - top - 4, r.height + pad * 2)}px` });
+        card.classList.remove('center');
+        const cw = card.offsetWidth, ch = card.offsetHeight;
+        // Debajo si entra; si no, arriba; si tampoco (bloques altos), adentro abajo.
+        let y = r.bottom + 14;
+        if (y + ch > vh - 8) y = r.top - ch - 14 >= 8 ? r.top - ch - 14 : Math.max(8, Math.min(vh - ch - 8, r.top + 16));
+        const x = Math.min(Math.max(8, r.left + r.width / 2 - cw / 2), vw - cw - 8);
+        card.style.left = `${x}px`; card.style.top = `${y}px`;
+    }
+    function tourGo(i) {
+        if (!tour) return;
+        if (i >= tour.steps.length) return endTour(true);
+        if (i < 0) return;
+        tour.i = i;
+        const step = tour.steps[i];
+        if (step.section && currentSection !== step.section) [...navButtons].find(b => b.dataset.section === step.section && !b.hidden)?.click();
+        $('tour-count').textContent = `${i + 1} de ${tour.steps.length}`;
+        $('tour-title').textContent = step.title;
+        const viaMenu = tourTarget(step) === document.querySelector(MENU);
+        $('tour-text').textContent = viaMenu ? `En el menú ☰: ${step.text}` : step.text;
+        $('tour-prev').hidden = i === 0;
+        $('tour-next').textContent = i === tour.steps.length - 1 ? 'Listo' : i === 0 ? 'Empezar' : 'Siguiente';
+        const el = tourTarget(step);
+        if (el) { const r = el.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 40) el.scrollIntoView({ block: r.height > innerHeight * 0.6 ? 'start' : 'center' }); }
+        requestAnimationFrame(() => { tourPlace(); $('tour-next').focus(); });
+    }
+    function startTour() {
+        if (tour) return;
+        closeModal();
+        document.getElementById('sidebar')?.classList.remove('open');
+        document.getElementById('drawer-backdrop')?.classList.remove('open');
+        tourEls();
+        tour = { steps: tourSteps(), i: 0, back: document.activeElement };
+        $('tour-layer').hidden = false;
+        document.body.classList.add('tour-on');
+        tourGo(0);
+    }
+    function endTour(done) {
+        if (!tour) return;
+        try { const v = JSON.parse(localStorage.getItem(TOUR_KEY) || '{}'); v[ROLE_ID] = new Date().toISOString(); localStorage.setItem(TOUR_KEY, JSON.stringify(v)); } catch (e) { }
+        $('tour-layer').hidden = true;
+        document.body.classList.remove('tour-on');
+        const back = tour.back; tour = null;
+        if (back && document.contains(back) && back.getClientRects().length) back.focus();
+        if (done) showToast('¡Listo! Ya podés probar todo. Nada de lo que hagas acá es real.', 'success');
+    }
+    const tourSeen = () => { try { return !!JSON.parse(localStorage.getItem(TOUR_KEY) || '{}')[ROLE_ID]; } catch (e) { return true; } };
+    $('btn-tour')?.addEventListener('click', startTour);
+
+    // ============================================================
     // GUARDADO DE LA DEMO: lo que se hace en el panel queda en este navegador
     // ============================================================
     // Un estado por hotel. "Reiniciar demo" lo borra y vuelve a los datos de ejemplo.
@@ -2565,6 +2679,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderSavedReports();
     applyRole();
     renderSaveInfo();
+    if (!tourSeen()) setTimeout(startTour, 700);
     if (readSession('roomdesk_demo_reset')) { try { sessionStorage.removeItem('roomdesk_demo_reset'); } catch (e) { } setTimeout(() => showToast('Demo reiniciada: volvieron los datos de ejemplo.', 'info'), 400); }
     else if (restored) setTimeout(() => showToast(`Seguís donde lo dejaste${savedAt ? ` (${fmtDate(toIso(savedAt))} ${fmtTime(savedAt)})` : ''}.`, 'info'), 400);
     const webPending = reservationsData.filter(r => r.webCode && r.status === 'pending').length;
