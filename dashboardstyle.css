@@ -2701,3 +2701,32 @@ html { overflow-x: clip; }
 .rate-types { display: flex; flex-wrap: wrap; gap: 8px 14px; border: 1px solid var(--glass-border); border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; }
 .rate-types legend { padding: 0 4px; font-size: 13px; font-weight: 600; }
 .rate-types label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+
+/* Cancelación con reembolso */
+.btn-stay.cancel { background: transparent; color: var(--danger-color); box-shadow: inset 0 0 0 1.5px currentColor; }
+.policy-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; }
+.policy-note.free { background: rgba(75, 122, 83, .12); color: var(--success-color); }
+.policy-note.late { background: rgba(176, 127, 54, .14); color: var(--warning-color); }
+.refund-line { margin: 4px 0 0; font-size: 14px; }
+
+/* Cierre de caja */
+.cash-box { display: grid; gap: 14px; }
+.cash-intro { margin: 0; font-size: 13px; color: var(--text-sub); }
+.cash-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.cash-controls label { display: grid; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-sub); }
+.cash-controls input { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--glass-border); background: var(--input-bg); color: var(--text-main); font: 500 14px Inter, sans-serif; }
+.cash-table td, .cash-table th { font-variant-numeric: tabular-nums; }
+.cash-table .cash-total td { font-weight: 700; border-top: 2px solid var(--divider); }
+.cash-check { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.cash-check > div { padding: 12px; border-radius: 12px; background: var(--input-bg); border: 1px solid var(--glass-border); }
+.cash-check dt { font-size: 12px; color: var(--text-sub); }
+.cash-check dd { margin: 4px 0 0; font-weight: 600; font-size: 15px; }
+.cash-check .ok dd { color: var(--success-color); }
+.cash-check .bad dd { color: var(--danger-color); }
+.cash-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.cash-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.cash-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding: 8px 10px; border-radius: 10px; background: var(--input-bg); }
+#cash-closures h5 { margin: 4px 0 0; font-size: 13px; }
+@media (max-width: 760px) { .cash-controls, .cash-check { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
+.pay-list strong.neg { color: var(--danger-color); }

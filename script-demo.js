@@ -130,9 +130,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Cuenta de cada estadía: hospedaje + consumos − pagos = saldo.
     const PAY_METHODS = ['Efectivo', 'Tarjeta', 'Transferencia', 'Depósito'];
     const chargesSum = r => sum(billingData.filter(b => b.resId === r.id), b => b.amount);
-    const accountTotal = r => stayTotal(r) + chargesSum(r);
+    const accountTotal = r => (r.status === 'cancelled' ? (r.penalty || 0) : stayTotal(r)) + chargesSum(r);
     const paidOf = r => sum(r.payments || [], p => p.amount);
     const balanceOf = r => Math.round((accountTotal(r) - paidOf(r)) * 100) / 100;
+    const signed = n => n < 0 ? `−${money(-n)}` : money(n);
     const fmtWhen = s => { const d = new Date(s); return `${fmtDate(toIso(d))} ${d.toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' })}`; };
 
     // ============================================================
@@ -293,7 +294,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ============================================================
     const LOG_TYPE = { Reservaciones: 'Reservaciones', Huéspedes: 'Huéspedes', Habitaciones: 'Habitaciones', Consumo: 'Consumo', 'Config. Canal': 'Canales' };
     const LOG_TYPES = ['Huéspedes', 'Reservaciones', 'Pagos', 'Habitaciones', 'Tarifas', 'Consumo', 'Canales', 'Usuarios'];
-    const ACTION_BADGE = { Alta: 'arrival', Edición: 'channel', Baja: 'departure', Voucher: 'pending', Ingreso: 'arrival', Salida: 'departure', 'Check-in': 'arrival', 'Check-out': 'departure', Pago: 'inhouse' };
+    const ACTION_BADGE = { Alta: 'arrival', Edición: 'channel', Baja: 'departure', Voucher: 'pending', Ingreso: 'arrival', Salida: 'departure', 'Check-in': 'arrival', 'Check-out': 'departure', Pago: 'inhouse', Reembolso: 'departure', Cancelación: 'departure', Cierre: 'channel' };
     const roomStateName = s => s === 'Mantenimiento' ? 'En mantenimiento' : 'Disponible';
     const docOf = g => g.doc ? `${g.docType || 'Documento'} · ${g.doc}` : '—';
     const roomInfo = r => (HOTEL ? HOTELS.typeOf(HOTEL, r.type) : { name: r.type, cap: '', beds: '', size: '', perks: [], blurb: '' });
@@ -357,6 +358,11 @@ document.addEventListener('DOMContentLoaded', () => {
         // En dormitorios el precio de la noche incluye todas las camas reservadas.
         const r = { id: 'web-' + b.code, webCode: b.code, guestId: gid, roomId: b.roomId, price: Math.round(b.total / n * 100) / 100, checkin: b.checkin, checkout: b.checkout, channel: 'RoomBooking', status: b.status,
             payments: b.paid ? [{ id: 'pw-' + b.code, at: b.createdAt || new Date().toISOString(), amount: b.total, method: 'Tarjeta', note: 'Pagado en RoomBooking' }] : [] };
+        if (b.status === 'cancelled') {
+            r.penalty = b.penalty || 0;
+            const back = (b.paid ? b.total : 0) - r.penalty;
+            if (back > 0) r.payments.push({ id: 'rw-' + b.code, at: b.updatedAt || b.createdAt || new Date().toISOString(), amount: -back, method: 'Tarjeta', note: r.penalty ? 'Reembolso' : 'Reembolso automático (RoomBooking)' });
+        }
         reservationsData.push(r);
         return r;
     }
@@ -392,7 +398,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!ofHotel(b)) return;
             const r = reservationsData.find(x => x.webCode === b.code);
             const upd = r
-                ? { status: r.status, checkin: r.checkin, checkout: r.checkout, roomId: r.roomId, roomNumber: roomNumber(r), total: stayTotal(r) }
+                ? { status: r.status, checkin: r.checkin, checkout: r.checkout, roomId: r.roomId, roomNumber: roomNumber(r), total: stayTotal(r), ...(r.status === 'cancelled' && (r.penalty || b.penalty !== undefined) ? { penalty: r.penalty || 0 } : {}) }
                 : { status: 'cancelled' }; // la borraron en el panel
             if (Object.keys(upd).some(k => b[k] !== upd[k])) { Object.assign(b, upd, { updatedAt: new Date().toISOString() }); changed = true; }
         });
@@ -411,6 +417,12 @@ document.addEventListener('DOMContentLoaded', () => {
             } else if (b.status === 'cancelled' && r.status !== 'cancelled') {
                 r.status = 'cancelled';
                 logEvent('Reservaciones', 'Edición', DESCRIBE.Reservaciones(r), 'Estado: cancelada por el huésped desde la web');
+                // El motor solo deja cancelar gratis (48 horas antes): se devuelve todo lo pagado.
+                const back = paidOf(r);
+                if (back > 0) {
+                    r.payments.push({ id: newId('p'), at: new Date().toISOString(), amount: -back, method: 'Tarjeta', note: 'Reembolso automático (RoomBooking)' });
+                    logEvent('Pagos', 'Reembolso', DESCRIBE.Reservaciones(r), `${money(back)} · Tarjeta · Reembolso automático (RoomBooking)`);
+                }
                 showToast(`${guestOf(r).name} canceló su reserva web (Hab. ${roomNumber(r)}).`, 'warning', 5000);
             }
         });
@@ -497,6 +509,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (isReports) {
             fillTable(sections['Config. Canal'], $('channels-table-head'), $('channels-table-body'));
+            renderCash();
             if ($('report-preview').style.display !== 'none') previewReport();
             return;
         }
@@ -792,6 +805,67 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ============================================================
+    // CIERRE DE CAJA DIARIO
+    // ============================================================
+    const cashClosures = [];
+    const cashTotals = date => {
+        const list = allPayments().filter(x => x.day === date), by = {};
+        PAY_METHODS.forEach(m => { by[m] = { in: 0, out: 0 }; });
+        list.forEach(({ p }) => { const b = by[p.method] || (by[p.method] = { in: 0, out: 0 }); if (p.amount > 0) b.in += p.amount; else b.out -= p.amount; });
+        return { list, by };
+    };
+    function cashState() {
+        const date = $('cash-date').value || iso(0), opening = parseFloat($('cash-opening').value) || 0;
+        const counted = $('cash-counted').value === '' ? null : parseFloat($('cash-counted').value);
+        const { list, by } = cashTotals(date);
+        const netCash = by.Efectivo ? by.Efectivo.in - by.Efectivo.out : 0;
+        const expected = Math.round((opening + netCash) * 100) / 100;
+        const diff = counted === null || !Number.isFinite(counted) ? null : Math.round((counted - expected) * 100) / 100;
+        const net = sum(Object.values(by), b => b.in - b.out);
+        return { date, opening, counted, list, by, netCash, expected, diff, net };
+    }
+    function renderCash() {
+        if (!$('cash-date').value) $('cash-date').value = iso(0);
+        const c = cashState(), closed = cashClosures.find(x => x.date === c.date);
+        $('cash-summary').innerHTML = `<table class="crud-table cash-table"><thead><tr><th>Forma de pago</th><th>Cobrado</th><th>Reembolsado</th><th>Neto</th></tr></thead><tbody>${
+            Object.entries(c.by).filter(([m, b]) => PAY_METHODS.includes(m) || b.in || b.out).map(([m, b]) => `<tr><td><strong>${esc(m)}</strong></td><td>${money(b.in)}</td><td>${b.out ? '− ' + money(b.out) : money(0)}</td><td><strong>${money(b.in - b.out)}</strong></td></tr>`).join('')
+        }<tr class="cash-total"><td>Total del día</td><td colspan="2">${c.list.length} ${c.list.length === 1 ? 'movimiento' : 'movimientos'}</td><td>${money(c.net)}</td></tr></tbody></table>
+        <dl class="cash-check">
+            <div><dt>Fondo inicial</dt><dd>${money(c.opening)}</dd></div>
+            <div><dt>Efectivo del día (neto)</dt><dd>${money(c.netCash)}</dd></div>
+            <div><dt>Efectivo esperado en caja</dt><dd><strong>${money(c.expected)}</strong></dd></div>
+            <div class="${c.diff === null ? '' : c.diff === 0 ? 'ok' : 'bad'}"><dt>Diferencia</dt><dd>${c.diff === null ? 'Contá el efectivo' : c.diff === 0 ? 'Cuadra' : `${c.diff > 0 ? 'Sobran' : 'Faltan'} ${money(Math.abs(c.diff))}`}</dd></div>
+        </dl>`;
+        $('cash-status').innerHTML = closed ? badge('confirmed', `Cerrada por ${closed.by} · ${fmtWhen(closed.at).split(' ').slice(1).join(' ')}`) : badge('pending', 'Abierta');
+        $('btn-cash-close').textContent = closed ? 'Cerrar de nuevo' : 'Cerrar caja';
+        $('cash-closures').innerHTML = cashClosures.length ? `<h5>Cierres de esta sesión</h5><ul class="cash-list">${cashClosures.map(x => `<li><span><strong>${fmtDate(x.date)}</strong> · ${esc(x.by)} · ${fmtWhen(x.at)}</span><span>Neto ${money(x.net)} · ${x.diff === 0 ? 'Cuadró' : `${x.diff > 0 ? 'Sobraron' : 'Faltaron'} ${money(Math.abs(x.diff))}`}</span></li>`).join('')}</ul>` : '';
+    }
+    ['cash-date', 'cash-opening', 'cash-counted'].forEach(id => $(id).addEventListener('input', renderCash));
+    const cashReport = c => {
+        const r = { type: 'cash', from: c.date, to: c.date, period: fmtDate(c.date), ...buildReport('cash', c.date, c.date) };
+        r.kpis = [...r.kpis, ['Efectivo esperado', money(c.expected)], ['Diferencia', c.diff === null ? '—' : money(c.diff)]];
+        return r;
+    };
+    $('btn-cash-pdf').addEventListener('click', () => {
+        if (!window.jspdf) return showToast('No se pudo cargar la librería de PDF. Revise su conexión y recargue la página.', 'error');
+        savePdfReport(cashReport(cashState()));
+    });
+    $('btn-cash-close').addEventListener('click', async () => {
+        const c = cashState();
+        if (c.diff === null) { $('cash-counted').focus(); return showToast('Contá el efectivo de la caja y anotalo antes de cerrar.', 'warning'); }
+        const prev = cashClosures.findIndex(x => x.date === c.date);
+        if (prev >= 0 && !await confirmAction(`La caja del ${fmtDate(c.date)} ya se cerró. ¿Cerrarla otra vez con los datos de ahora?`, { title: 'Caja ya cerrada', okText: 'Cerrar de nuevo' })) return;
+        if (c.diff !== 0 && !await confirmAction(`${c.diff > 0 ? 'Sobran' : 'Faltan'} ${money(Math.abs(c.diff))} en efectivo. ¿Cerrar la caja igual?`, { title: 'La caja no cuadra', okText: 'Cerrar igual' })) return;
+        const closure = { id: newId('cc'), date: c.date, by: USER, at: new Date().toISOString(), opening: c.opening, counted: c.counted, expected: c.expected, diff: c.diff, net: c.net };
+        if (prev >= 0) cashClosures.splice(prev, 1);
+        cashClosures.unshift(closure);
+        logEvent('Pagos', 'Cierre', `Cierre de caja del ${fmtDate(c.date)}`, `Neto ${money(c.net)} · Efectivo esperado ${money(c.expected)} · Contado ${money(c.counted)}${c.diff ? ` · ${c.diff > 0 ? 'Sobran' : 'Faltan'} ${money(Math.abs(c.diff))}` : ' · Cuadra'}`);
+        if (window.jspdf) savePdfReport(cashReport(c));
+        renderCash();
+        showToast(`Caja del ${fmtDate(c.date)} cerrada.`);
+    });
+
+    // ============================================================
     // TARIFAS POR TEMPORADA (se guardan por hotel y las usa el booking)
     // ============================================================
     const MONTHS_ES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -899,15 +973,18 @@ document.addEventListener('DOMContentLoaded', () => {
         return `<div class="account-box">
             <h4>Cuenta de la estadía</h4>
             <dl class="account-lines">
-                <div><dt>Hospedaje (${nights(r)} ${nights(r) === 1 ? 'noche' : 'noches'})</dt><dd>${money(stayTotal(r))}</dd></div>
+                ${r.status === 'cancelled' ? `<div><dt>Penalidad por cancelación</dt><dd>${money(r.penalty || 0)}</dd></div>` : `<div><dt>Hospedaje (${nights(r)} ${nights(r) === 1 ? 'noche' : 'noches'})</dt><dd>${money(stayTotal(r))}</dd></div>`}
                 <div><dt>Consumos</dt><dd>${money(chargesSum(r))}</dd></div>
                 <div><dt>Pagado</dt><dd>− ${money(paidOf(r))}</dd></div>
                 <div class="account-balance ${bal > 0 ? 'due' : 'paid'}"><dt>Saldo</dt><dd>${bal > 0 ? money(bal) : 'Pagada'}</dd></div>
             </dl>
-            ${pays.length ? `<ul class="pay-list">${pays.map(p => `<li><span>${fmtWhen(p.at)} · ${esc(p.method)}${p.note ? ` · ${esc(p.note)}` : ''}</span><strong>${money(p.amount)}</strong></li>`).join('')}</ul>` : '<p class="pay-empty">Sin pagos registrados.</p>'}
+            ${pays.length ? `<ul class="pay-list">${pays.map(p => `<li><span>${fmtWhen(p.at)} · ${esc(p.method)}${p.note ? ` · ${esc(p.note)}` : ''}</span><strong class="${p.amount < 0 ? 'neg' : ''}">${signed(p.amount)}</strong></li>`).join('')}</ul>` : '<p class="pay-empty">Sin pagos registrados.</p>'}
+            ${r.status === 'cancelled' ? `<p class="pay-empty">Cancelada${r.penalty ? ` con penalidad de ${money(r.penalty)}` : ' sin penalidad'}.</p>` : ''}
             <div class="stay-actions">
-                ${r.status !== 'cancelled' && !r.checkedOut && bal > 0 ? `<button type="button" class="btn-secondary" data-act="pay" data-res="${r.id}">Registrar pago</button>` : ''}
+                ${!r.checkedOut && bal > 0 ? `<button type="button" class="btn-secondary" data-act="pay" data-res="${r.id}">${r.status === 'cancelled' ? 'Cobrar penalidad' : 'Registrar pago'}</button>` : ''}
                 ${stayButton(r)}
+                ${r.status !== 'cancelled' && !r.checkedIn ? `<button type="button" class="btn-stay cancel" data-act="cancel" data-res="${r.id}">Cancelar reserva</button>` : ''}
+                ${r.status === 'cancelled' && bal < 0 ? `<button type="button" class="btn-secondary" data-act="refund" data-res="${r.id}">Devolver ${money(-bal)}</button>` : ''}
             </div>
         </div>`;
     }
@@ -924,6 +1001,64 @@ document.addEventListener('DOMContentLoaded', () => {
         if (act === 'checkin') return doCheckIn(r);
         if (act === 'checkout') return doCheckOut(r);
         if (act === 'pay') return openPayment(r, false);
+        if (act === 'cancel') return openCancel(r);
+        if (act === 'refund') return openRefund(r);
+    }
+
+    // ---------- Cancelación con penalidad y reembolso ----------
+    // Política: gratis hasta 48 horas antes de la llegada (14:00); después se cobra la primera noche.
+    const hoursToArrival = r => (new Date(`${r.checkin}T14:00:00`) - new Date()) / 3600e3;
+    const policyPenalty = r => hoursToArrival(r) >= 48 ? 0 : Math.min(stayTotal(r), r.price);
+    const lastMethod = r => [...(r.payments || [])].filter(p => p.amount > 0).pop()?.method || 'Efectivo';
+    function openCancel(r) {
+        const paid = paidOf(r), pen = policyPenalty(r), h = hoursToArrival(r);
+        modalMode = 'cancel';
+        recordIdInput.value = r.id;
+        fields.innerHTML = `<div class="pay-summary"><strong>${esc(guestOf(r).name)}</strong><span>Habitación ${esc(roomNumber(r))} · ${fmtDate(r.checkin)} al ${fmtDate(r.checkout)} · Pagado ${money(paid)}</span></div>` +
+            `<p class="policy-note ${pen ? 'late' : 'free'}">${pen ? (h < 0 ? 'La fecha de llegada ya pasó: se cobra la primera noche.' : 'Faltan menos de 48 horas para la llegada: se cobra la primera noche.') : 'Faltan más de 48 horas para la llegada: la cancelación es gratis.'}</p>` +
+            row(input('input-cancel-penalty', 'Penalidad (Q)', 'number', pen.toFixed(2), priceAttrs), select('input-cancel-method', 'Devolver por', same(PAY_METHODS), lastMethod(r))) +
+            input('input-cancel-note', 'Motivo (opcional)', 'text', '', 'maxlength="60" placeholder="Cambio de planes, enfermedad…"') +
+            '<p class="refund-line" id="refund-line"></p>';
+        const upd = () => {
+            const p = Math.max(0, parseFloat($('input-cancel-penalty').value) || 0), back = Math.max(0, Math.round((paid - p) * 100) / 100), owe = Math.max(0, Math.round((p - paid) * 100) / 100);
+            $('refund-line').innerHTML = back > 0 ? `Se devuelven <strong>${money(back)}</strong> al huésped.` : owe > 0 ? `El huésped queda debiendo <strong>${money(owe)}</strong> de la penalidad.` : 'No hay nada que devolver.';
+            btnSubmit.textContent = back > 0 ? `Cancelar y devolver ${money(back)}` : 'Cancelar reserva';
+        };
+        showModal('Cancelar reserva', false);
+        $('input-cancel-penalty').addEventListener('input', upd);
+        upd();
+    }
+    function saveCancel() {
+        const r = reservationsData.find(x => x.id === recordIdInput.value);
+        const pen = Math.round(parseFloat($('input-cancel-penalty').value) * 100) / 100;
+        const errors = {};
+        if (!(pen >= 0)) errors['input-cancel-penalty'] = 'Ingrese 0 o un monto mayor.';
+        else if (pen > stayTotal(r)) errors['input-cancel-penalty'] = `La penalidad no puede pasar del total de la estadía (${money(stayTotal(r))}).`;
+        showErrors(errors);
+        if (Object.keys(errors).length) return;
+        const before = statusNames[r.status], paid = paidOf(r), method = $('input-cancel-method').value, note = $('input-cancel-note').value.trim();
+        r.status = 'cancelled';
+        r.penalty = pen;
+        r.cancelledAt = new Date().toISOString();
+        const back = Math.max(0, Math.round((paid - pen) * 100) / 100);
+        logEvent('Reservaciones', 'Cancelación', DESCRIBE.Reservaciones(r), `Estado: ${before} → Cancelada · Penalidad: ${money(pen)}${note ? ' · ' + note : ''}`);
+        if (back > 0) {
+            r.payments.push({ id: newId('p'), at: new Date().toISOString(), amount: -back, method, note: note ? `Reembolso · ${note}` : 'Reembolso' });
+            logEvent('Pagos', 'Reembolso', DESCRIBE.Reservaciones(r), `${money(back)} · ${method}`);
+        }
+        modalMode = null; btnSubmit.textContent = 'Guardar Cambios';
+        render();
+        openDetail(r);
+        showToast(back > 0 ? `Reserva cancelada. Se devolvieron ${money(back)}.` : pen > paid ? `Reserva cancelada. Queda un saldo de ${money(pen - paid)}.` : 'Reserva cancelada.', 'info');
+    }
+    // Si quedó plata a favor del huésped (por ejemplo, bajaron la penalidad después), se devuelve.
+    function openRefund(r) {
+        const back = -balanceOf(r);
+        if (back <= 0) return;
+        r.payments.push({ id: newId('p'), at: new Date().toISOString(), amount: -back, method: lastMethod(r), note: 'Reembolso' });
+        logEvent('Pagos', 'Reembolso', DESCRIBE.Reservaciones(r), `${money(back)} · ${lastMethod(r)}`);
+        render(); openDetail(r);
+        showToast(`Se devolvieron ${money(back)}.`, 'info');
     }
     const isOpen = () => crudModal.classList.contains('open');
     async function doCheckIn(r) {
@@ -1122,6 +1257,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (btnSubmit.hidden) return;
         if (modalMode === 'payment') return savePayment();
         if (modalMode === 'rate') return saveRate();
+        if (modalMode === 'cancel') return saveCancel();
         const id = recordIdInput.value;
         const [data, errors] = readForm(id);
         showErrors(errors);
@@ -1133,6 +1269,9 @@ document.addEventListener('DOMContentLoaded', () => {
             reservationsData.forEach(r => { if (r.channel === old) r.channel = data.name; });
         }
         const prev = id ? { ...findRecord(id) } : null;
+        // Cancelar desde el formulario: se guardan los otros cambios y se abre la cancelación (penalidad y reembolso).
+        const toCancel = k === 'Reservaciones' && prev && prev.status !== 'cancelled' && data.status === 'cancelled';
+        if (toCancel) data.status = prev.status;
         let rec;
         if (id) rec = Object.assign(list.find(r => r.id === id), data);
         else list.push(rec = { id: newId('n'), ...data });
@@ -1144,13 +1283,17 @@ document.addEventListener('DOMContentLoaded', () => {
         } else logEvent(LOG_TYPE[k], 'Alta', DESCRIBE[k](rec), k === 'Huéspedes' ? `${rec.email}${rec.phone ? ' · ' + phoneOf(rec) : ''}` : '');
         closeModal();
         render();
+        if (toCancel) { openCancel(rec); return; }
         showToast(id ? 'Cambios guardados' : 'Registro añadido');
     });
 
     // ============================================================
     // 8. REPORTES — PDF generado en el navegador con jsPDF
     // ============================================================
-    const reportNames = { reservations: 'Reservaciones', occupancy: 'Ocupación', guests: 'Huéspedes', revenue: 'Ingresos', consumptions: 'Consumos', channels: 'Canales' };
+    const reportTitle = name => name === 'Cierre de caja' ? name : `Reporte de ${name}`;
+    const reportNames = { reservations: 'Reservaciones', occupancy: 'Ocupación', guests: 'Huéspedes', revenue: 'Ingresos', consumptions: 'Consumos', channels: 'Canales', payments: 'Pagos', cash: 'Cierre de caja' };
+    // Todos los pagos y reembolsos, con su día local.
+    const allPayments = () => reservationsData.flatMap(r => (r.payments || []).map(p => ({ r, p, day: toIso(new Date(p.at)) })));
 
     // Suma por grupo, de mayor a menor. Muestra cinco como máximo y junta el resto en "Otros".
     function groupTotals(list, keyOf, valueOf) {
@@ -1226,6 +1369,19 @@ document.addEventListener('DOMContentLoaded', () => {
             };
         }
         const charges = billingData.filter(b => inRange(b.date)).sort((a, b) => a.date.localeCompare(b.date));
+        if (type === 'payments' || type === 'cash') {
+            const list = allPayments().filter(x => inRange(x.day)).sort((a, b) => a.p.at.localeCompare(b.p.at));
+            const inSum = sum(list.filter(x => x.p.amount > 0), x => x.p.amount), outSum = -sum(list.filter(x => x.p.amount < 0), x => x.p.amount);
+            return {
+                note: type === 'cash' ? 'Cobros y reembolsos del día, por forma de pago.' : 'Cobros y reembolsos registrados dentro del período.',
+                headers: ['Fecha y hora', 'Hab.', 'Huésped', 'Forma', 'Detalle', 'Monto*'],
+                rows: list.map(x => [fmtWhen(x.p.at), roomNumber(x.r), guestOf(x.r).name, x.p.method, x.p.note || (x.p.amount < 0 ? 'Reembolso' : 'Pago'), signed(x.p.amount)]),
+                total: money(inSum - outSum),
+                widths: [2.1, 0.8, 2.5, 1.5, 2.6, 1.5],
+                kpis: [['Cobrado', money(inSum)], ['Reembolsado', money(outSum)], ['Neto', money(inSum - outSum)]],
+                chart: { title: 'Neto por forma de pago', items: groupTotals(list, x => x.p.method, x => x.p.amount).filter(([, v]) => v > 0) },
+            };
+        }
         if (type === 'consumptions') {
             return {
                 note: 'Consumos registrados dentro del período.',
@@ -1267,7 +1423,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const r = currentReport();
         if (!r) return;
         const cls = i => isNum(r.headers[i]) ? ' class="num"' : '';
-        $('preview-content').innerHTML = `<p><strong>Reporte de ${reportNames[r.type]}</strong> · ${r.period}<br>${r.note}</p>
+        $('preview-content').innerHTML = `<p><strong>${reportTitle(reportNames[r.type])}</strong> · ${r.period}<br>${r.note}</p>
             <div class="table-responsive"><table class="crud-table">
                 <thead><tr>${r.headers.map((h, i) => `<th${cls(i)}>${headText(h)}</th>`).join('')}</tr></thead>
                 <tbody>${r.rows.length ? r.rows.map(row => `<tr class="row-empty">${row.map((c, i) => `<td${cls(i)}>${esc(c)}</td>`).join('')}</tr>`).join('') : emptyRow(r.headers.length, 'No hay datos en este período.')}</tbody>
@@ -1294,7 +1450,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function makePdf(r) {
         const doc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-        const title = `Reporte de ${reportNames[r.type]}`;
+        const title = reportTitle(reportNames[r.type]);
         doc.setProperties({ title: `${title} — ${HOTEL_NAME}`, creator: 'RoomDesk' });
 
         const pageW = 210, left = 16, width = 178, right = left + width, bottom = 274;
@@ -1685,13 +1841,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     function renderSavedReports() {
         $('reports-table-body').innerHTML = savedReports.length
-            ? savedReports.map(s => `<tr class="row-empty"><td><strong>Reporte de ${s.name}</strong></td><td>${s.period}</td><td>${s.date}</td><td>${s.size}</td><td class="report-actions-cell"><button class="btn-icon-sm btn-download" data-id="${s.id}" aria-label="Descargar">⬇</button><button class="btn-icon-sm btn-delete" data-id="${s.id}" aria-label="Quitar de la lista">✕</button></td></tr>`).join('')
+            ? savedReports.map(s => `<tr class="row-empty"><td><strong>${reportTitle(s.name)}</strong></td><td>${s.period}</td><td>${s.date}</td><td>${s.size}</td><td class="report-actions-cell"><button class="btn-icon-sm btn-download" data-id="${s.id}" aria-label="Descargar">⬇</button><button class="btn-icon-sm btn-delete" data-id="${s.id}" aria-label="Quitar de la lista">✕</button></td></tr>`).join('')
             : emptyRow(5, 'No hay reportes generados');
     }
     function generateReport() {
         const r = currentReport();
         if (!r) return;
         if (!window.jspdf) { showToast('No se pudo cargar la librería de PDF. Revise su conexión y recargue la página.', 'error'); return; }
+        savePdfReport(r);
+    }
+    function savePdfReport(r) {
         const blob = makePdf(r);
         const report = {
             id: newId('rep'), name: reportNames[r.type], period: r.period,
