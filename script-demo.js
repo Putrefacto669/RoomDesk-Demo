@@ -119,15 +119,21 @@ document.addEventListener('DOMContentLoaded', () => {
     // Un consumo pertenece a una estadía: de ahí salen la habitación y el huésped.
     const resOf = b => reservationsData.find(r => r.id === b.resId);
     const consumerOf = b => guestOf(resOf(b) || {}).name || '—';
-    // Alojado hoy: entró y todavía no le toca salir.
-    const inHouse = r => r.status === 'confirmed' && r.checkin <= iso(0) && iso(0) < r.checkout;
+    // Alojado: hizo check-in y todavía no hizo check-out (lo marca la recepción, no las fechas).
+    const inHouse = r => r.status === 'confirmed' && !!r.checkedIn && !r.checkedOut;
 
     function roomStatus(room) {
         if (room.status === 'Mantenimiento') return 'Mantenimiento';
-        const today = iso(0);
-        return reservationsData.some(r => r.roomId === room.id && r.status === 'confirmed' && r.checkin <= today && today < r.checkout)
-            ? 'Ocupada' : 'Disponible';
+        return reservationsData.some(r => r.roomId === room.id && inHouse(r)) ? 'Ocupada' : 'Disponible';
     }
+
+    // Cuenta de cada estadía: hospedaje + consumos − pagos = saldo.
+    const PAY_METHODS = ['Efectivo', 'Tarjeta', 'Transferencia', 'Depósito'];
+    const chargesSum = r => sum(billingData.filter(b => b.resId === r.id), b => b.amount);
+    const accountTotal = r => stayTotal(r) + chargesSum(r);
+    const paidOf = r => sum(r.payments || [], p => p.amount);
+    const balanceOf = r => Math.round((accountTotal(r) - paidOf(r)) * 100) / 100;
+    const fmtWhen = s => { const d = new Date(s); return `${fmtDate(toIso(d))} ${d.toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' })}`; };
 
     // ============================================================
     // 3. ELEMENTOS DE LA PÁGINA
@@ -275,9 +281,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const out = [];
         reservationsData.forEach(r => {
             if (r.status === 'cancelled') return;
-            if (r.checkin === today) out.push([r, badge('arrival', 'Entrada hoy')]);
-            else if (r.checkout === today) out.push([r, badge('departure', 'Salida hoy')]);
-            else if (r.checkin < today && today < r.checkout) out.push([r, badge('inhouse', 'Alojado')]);
+            if (r.checkedOut) { if (toIso(new Date(r.checkedOut)) === today) out.push([r, badge('done', 'Salió hoy')]); return; }
+            if (inHouse(r)) out.push([r, r.checkout <= today ? badge('departure', 'Sale hoy') : badge('inhouse', 'Alojado')]);
+            else if (r.checkin <= today && today < r.checkout) out.push([r, badge('arrival', r.checkin === today ? 'Llega hoy' : 'Sin check-in')]);
         });
         return out;
     }
@@ -286,8 +292,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // HISTORIAL DE MOVIMIENTOS
     // ============================================================
     const LOG_TYPE = { Reservaciones: 'Reservaciones', Huéspedes: 'Huéspedes', Habitaciones: 'Habitaciones', Consumo: 'Consumo', 'Config. Canal': 'Canales' };
-    const LOG_TYPES = ['Huéspedes', 'Reservaciones', 'Habitaciones', 'Consumo', 'Canales', 'Usuarios'];
-    const ACTION_BADGE = { Alta: 'arrival', Edición: 'channel', Baja: 'departure', Voucher: 'pending', Ingreso: 'arrival', Salida: 'departure' };
+    const LOG_TYPES = ['Huéspedes', 'Reservaciones', 'Pagos', 'Habitaciones', 'Consumo', 'Canales', 'Usuarios'];
+    const ACTION_BADGE = { Alta: 'arrival', Edición: 'channel', Baja: 'departure', Voucher: 'pending', Ingreso: 'arrival', Salida: 'departure', 'Check-in': 'arrival', 'Check-out': 'departure', Pago: 'inhouse' };
     const roomStateName = s => s === 'Mantenimiento' ? 'En mantenimiento' : 'Disponible';
     const docOf = g => g.doc ? `${g.docType || 'Documento'} · ${g.doc}` : '—';
     const roomInfo = r => (HOTEL ? HOTELS.typeOf(HOTEL, r.type) : { name: r.type, cap: '', beds: '', size: '', perks: [], blurb: '' });
@@ -349,7 +355,8 @@ document.addEventListener('DOMContentLoaded', () => {
         guestsData.push({ id: gid, name: g.name || 'Huésped web', gender: g.gender || '', email: g.email || '', country: g.country || 'GT', phone: g.phone || '', docType: g.docType, doc: g.doc || '' });
         const n = Math.max(1, daysBetween(b.checkin, b.checkout));
         // En dormitorios el precio de la noche incluye todas las camas reservadas.
-        const r = { id: 'web-' + b.code, webCode: b.code, guestId: gid, roomId: b.roomId, price: Math.round(b.total / n * 100) / 100, checkin: b.checkin, checkout: b.checkout, channel: 'RoomBooking', status: b.status };
+        const r = { id: 'web-' + b.code, webCode: b.code, guestId: gid, roomId: b.roomId, price: Math.round(b.total / n * 100) / 100, checkin: b.checkin, checkout: b.checkout, channel: 'RoomBooking', status: b.status,
+            payments: b.paid ? [{ id: 'pw-' + b.code, at: b.createdAt || new Date().toISOString(), amount: b.total, method: 'Tarjeta', note: 'Pagado en RoomBooking' }] : [] };
         reservationsData.push(r);
         return r;
     }
@@ -359,6 +366,24 @@ document.addEventListener('DOMContentLoaded', () => {
         const r = addWeb(b);
         if (r) logEvent('Reservaciones', 'Alta', DESCRIBE.Reservaciones(r), `Reserva web ${b.code} · ${webPay(b)}`, new Date(b.createdAt || Date.now()));
     });
+    // Estadías de ejemplo: los que llegaron antes de hoy ya hicieron check-in; los que se
+    // fueron, check-out con la cuenta pagada. Algunas reservas futuras dejaron anticipo.
+    reservationsData.forEach((r, i) => {
+        r.payments = r.payments || [];
+        if (r.status !== 'confirmed') return;
+        const today = iso(0), pay = (amount, method, note, when) => r.payments.push({ id: newId('p'), at: when.toISOString(), amount: Math.round(amount * 100) / 100, method, note });
+        if (r.checkin < today) r.checkedIn = at(r.checkin, 15, 5 + i * 3).toISOString();
+        if (r.checkout < today) r.checkedOut = at(r.checkout, 10, 20 + i).toISOString();
+        if (r.webCode) return; // las web traen su propio pago
+        if (r.checkedOut) pay(accountTotal(r), 'Tarjeta', 'Pago al salir', at(r.checkout, 10, 15 + i));
+        else if (r.checkedIn) pay(stayTotal(r) * 0.5, 'Transferencia', 'Anticipo 50%', at(before(r.checkin, 2), 11, 30));
+        else if (i % 2 === 0) pay(stayTotal(r) * 0.3, 'Transferencia', 'Anticipo 30%', at(before(r.checkin, 3), 16, 40));
+    });
+    reservationsData.forEach(r => (r.payments || []).forEach(p => logEvent('Pagos', 'Pago', DESCRIBE.Reservaciones(r), `${money(p.amount)} · ${p.method}${p.note ? ' · ' + p.note : ''}`, new Date(p.at))));
+    reservationsData.filter(r => r.checkedIn).forEach(r => logEvent('Reservaciones', 'Check-in', DESCRIBE.Reservaciones(r), '', new Date(r.checkedIn)));
+    reservationsData.filter(r => r.checkedOut).forEach(r => logEvent('Reservaciones', 'Check-out', DESCRIBE.Reservaciones(r), 'Cuenta pagada', new Date(r.checkedOut)));
+    historyData.forEach((h, i) => { if (h.at > new Date()) h.at = new Date(Date.now() - (historyData.length - i) * 6 * 60000); });
+
     // Lo que cambia en el panel (estado, fechas, habitación) vuelve al motor.
     function syncWeb() {
         const list = readAll();
@@ -400,14 +425,14 @@ document.addEventListener('DOMContentLoaded', () => {
             subtitle: 'Resumen de ocupación para hoy.',
             title: 'Movimientos de hoy',
             empty: 'No hay entradas, salidas ni huéspedes alojados hoy.',
-            head: ['Huésped', 'Habitación', 'Movimiento', 'Estado', 'Canal'],
-            rows: () => todayMovements().map(([r, b]) => [r.id, `<td><strong>${esc(guestOf(r).name)}</strong></td><td>${roomChip(r)}</td><td>${b}</td><td>${statusBadge(r.status)}</td><td>${badge('channel', r.channel)}</td>`]),
+            head: ['Huésped', 'Habitación', 'Movimiento', 'Saldo', 'Canal', 'Acción'],
+            rows: () => todayMovements().map(([r, b]) => [r.id, `<td><strong>${esc(guestOf(r).name)}</strong></td><td>${roomChip(r)}</td><td>${b}</td><td>${balanceCell(r)}</td><td>${badge('channel', r.channel)}</td><td>${stayButton(r)}</td>`]),
         },
         Reservaciones: {
             subtitle: 'Habitación, fechas, precio y canal.',
             empty: 'No hay reservaciones.',
             head: ['Huésped', 'Habitación', 'Check-In / Out', 'Precio', 'Canal', 'Estado', 'Contacto', 'Acciones'],
-            rows: () => reservationsData.map(r => [r.id, `<td><strong>${esc(guestOf(r).name)}</strong></td><td>${roomChip(r)}</td><td>In: ${fmtDate(r.checkin)}<span class="cell-subtext">Out: ${fmtDate(r.checkout)}</span></td><td><strong>${money(r.price)}</strong><span class="cell-subtext">por noche</span></td><td>${badge('channel', r.channel)}</td><td>${statusBadge(r.status)}</td><td>${esc(guestOf(r).email)}<span class="cell-subtext">${esc(phoneOf(guestOf(r)) || '—')}</span></td>${actions(r.id)}`]),
+            rows: () => reservationsData.map(r => [r.id, `<td><strong>${esc(guestOf(r).name)}</strong></td><td>${roomChip(r)}</td><td>In: ${fmtDate(r.checkin)}<span class="cell-subtext">Out: ${fmtDate(r.checkout)}</span></td><td><strong>${money(r.price)}</strong><span class="cell-subtext">por noche</span></td><td>${badge('channel', r.channel)}</td><td>${statusBadge(r.status)}<span class="cell-subtext">${esc(ganttState(r)[1])} · ${balanceOf(r) > 0 ? `Saldo ${money(balanceOf(r))}` : 'Pagada'}</span></td><td>${esc(guestOf(r).email)}<span class="cell-subtext">${esc(phoneOf(guestOf(r)) || '—')}</span></td>${actions(r.id)}`]),
         },
         Huéspedes: {
             subtitle: 'Registro de nombre, documento, correo y teléfono.',
@@ -550,9 +575,11 @@ document.addEventListener('DOMContentLoaded', () => {
     function ganttState(r) {
         const today = iso(0);
         if (r.status === 'pending') return ['pending', 'Pendiente'];
+        if (r.checkedOut) return ['done', 'Salió'];
+        if (r.checkedIn) return ['inhouse', r.checkout <= today ? 'Sale hoy' : 'Alojado'];
         if (r.checkout < today) return ['done', 'Finalizada'];
-        if (r.checkin <= today) return ['inhouse', r.checkout === today ? 'Sale hoy' : r.checkin === today ? 'Entra hoy' : 'Alojado'];
-        return ['confirmed', 'Confirmada'];
+        if (r.checkin < today) return ['pending', 'Sin check-in'];
+        return ['confirmed', r.checkin === today ? 'Llega hoy' : 'Confirmada'];
     }
 
     // Reparte en renglones las estadías que se cruzan (dormitorios).
@@ -728,7 +755,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 item('Huésped', esc(guestOf(r).name), true) + item('Habitación', esc(roomNumber(r))) + item('Estado', statusBadge(r.status)) +
                 item('Check-In', fmtDate(r.checkin)) + item('Check-Out', fmtDate(r.checkout)) +
                 item('Tarifa por Noche', money(r.price)) + item(`Total (${nights(r)} ${nights(r) === 1 ? 'noche' : 'noches'})`, `<strong>${money(stayTotal(r))}</strong>`) +
-                item('Canal', esc(r.channel)) + (r.webCode ? item('Código RoomBooking', `<strong>${esc(r.webCode)}</strong>`) : '') + item('Teléfono', esc(phoneOf(guestOf(r)) || '—')) + item('Correo', esc(guestOf(r).email), true)],
+                item('Canal', esc(r.channel)) + (r.webCode ? item('Código RoomBooking', `<strong>${esc(r.webCode)}</strong>`) : '') + item('Teléfono', esc(phoneOf(guestOf(r)) || '—')) + item('Correo', esc(guestOf(r).email), true) +
+                item('Estadía', `${badge(ganttState(r)[0] === 'inhouse' ? 'inhouse' : ganttState(r)[0] === 'done' ? 'done' : 'arrival', ganttState(r)[1])}${r.checkedIn ? `<span class="cell-subtext">Check-in: ${fmtWhen(r.checkedIn)}</span>` : ''}${r.checkedOut ? `<span class="cell-subtext">Check-out: ${fmtWhen(r.checkedOut)}</span>` : ''}`, true) +
+                `<div class="detail-item detail-full">${accountHtml(r)}</div>`],
             Huéspedes: () => {
                 const stays = reservationsData.filter(x => x.guestId === r.id);
                 return ['Ficha del Huésped',
@@ -756,7 +785,113 @@ document.addEventListener('DOMContentLoaded', () => {
         const [title, html] = views[kind()]();
         fields.innerHTML = `<div class="detail-grid">${html}</div>`;
         btnEditDetail.onclick = () => openModal(r);
+        modalMode = null; btnSubmit.textContent = 'Guardar Cambios';
         showModal(title, true);
+    }
+
+    // ============================================================
+    // CHECK-IN, CHECK-OUT Y PAGOS
+    // ============================================================
+    let modalMode = null, payThenCheckout = false;
+    const balanceCell = r => balanceOf(r) > 0 ? `<strong>${money(balanceOf(r))}</strong>` : badge('confirmed', 'Pagada');
+    // Botón según el momento de la estadía.
+    function stayButton(r) {
+        const today = iso(0);
+        if (r.status === 'cancelled' || r.checkedOut) return '';
+        if (inHouse(r)) return `<button type="button" class="btn-stay out" data-act="checkout" data-res="${r.id}">Check-out</button>`;
+        if (r.checkin <= today && today < r.checkout) return `<button type="button" class="btn-stay in" data-act="checkin" data-res="${r.id}">Check-in</button>`;
+        return '';
+    }
+    function accountHtml(r) {
+        const bal = balanceOf(r), pays = [...(r.payments || [])].sort((a, b) => a.at.localeCompare(b.at));
+        return `<div class="account-box">
+            <h4>Cuenta de la estadía</h4>
+            <dl class="account-lines">
+                <div><dt>Hospedaje (${nights(r)} ${nights(r) === 1 ? 'noche' : 'noches'})</dt><dd>${money(stayTotal(r))}</dd></div>
+                <div><dt>Consumos</dt><dd>${money(chargesSum(r))}</dd></div>
+                <div><dt>Pagado</dt><dd>− ${money(paidOf(r))}</dd></div>
+                <div class="account-balance ${bal > 0 ? 'due' : 'paid'}"><dt>Saldo</dt><dd>${bal > 0 ? money(bal) : 'Pagada'}</dd></div>
+            </dl>
+            ${pays.length ? `<ul class="pay-list">${pays.map(p => `<li><span>${fmtWhen(p.at)} · ${esc(p.method)}${p.note ? ` · ${esc(p.note)}` : ''}</span><strong>${money(p.amount)}</strong></li>`).join('')}</ul>` : '<p class="pay-empty">Sin pagos registrados.</p>'}
+            <div class="stay-actions">
+                ${r.status !== 'cancelled' && !r.checkedOut && bal > 0 ? `<button type="button" class="btn-secondary" data-act="pay" data-res="${r.id}">Registrar pago</button>` : ''}
+                ${stayButton(r)}
+            </div>
+        </div>`;
+    }
+    fields.addEventListener('click', e => {
+        const b = e.target.closest('[data-act]');
+        if (b) { e.preventDefault(); stayAction(b.dataset.act, reservationsData.find(r => r.id === b.dataset.res)); }
+    });
+    tableBody.addEventListener('click', e => {
+        const b = e.target.closest('[data-act]');
+        if (b) { e.stopPropagation(); stayAction(b.dataset.act, reservationsData.find(r => r.id === b.dataset.res)); }
+    }, true);
+    function stayAction(act, r) {
+        if (!r) return;
+        if (act === 'checkin') return doCheckIn(r);
+        if (act === 'checkout') return doCheckOut(r);
+        if (act === 'pay') return openPayment(r, false);
+    }
+    const isOpen = () => crudModal.classList.contains('open');
+    async function doCheckIn(r) {
+        const room = roomsData.find(x => x.id === r.roomId);
+        if (room?.status === 'Mantenimiento') return showToast(`La habitación ${room.number} está en mantenimiento.`, 'warning');
+        const busy = room && room.type !== 'Dorm' && reservationsData.find(x => x !== r && x.roomId === r.roomId && inHouse(x));
+        if (busy) return showToast(`La habitación ${room.number} sigue ocupada por ${guestOf(busy).name}. Hacé primero su check-out.`, 'warning');
+        if (room?.clean === false && !await confirmAction(`La habitación ${room.number} todavía está sucia. ¿Hacer el check-in igual?`, { title: 'Habitación sin limpiar', okText: 'Hacer check-in' })) return;
+        if (r.status === 'pending') r.status = 'confirmed';
+        r.checkedIn = new Date().toISOString();
+        logEvent('Reservaciones', 'Check-in', DESCRIBE.Reservaciones(r), `Saldo: ${money(balanceOf(r))}`);
+        render();
+        if (isOpen()) openDetail(r);
+        showToast(`Check-in de ${guestOf(r).name} en la habitación ${roomNumber(r)}`);
+    }
+    function doCheckOut(r) {
+        // Con saldo pendiente, primero se cobra.
+        if (balanceOf(r) > 0) return openPayment(r, true);
+        finishCheckOut(r);
+    }
+    function finishCheckOut(r) {
+        r.checkedOut = new Date().toISOString();
+        const room = roomsData.find(x => x.id === r.roomId);
+        if (room) room.clean = false; // queda para limpieza
+        logEvent('Reservaciones', 'Check-out', DESCRIBE.Reservaciones(r), `Cuenta cerrada: ${money(paidOf(r))} pagado`);
+        render();
+        if (isOpen()) openDetail(r);
+        showToast(`Check-out de ${guestOf(r).name}. La habitación ${roomNumber(r)} queda por limpiar.`);
+    }
+    function openPayment(r, checkout) {
+        const bal = balanceOf(r);
+        if (bal <= 0) { if (checkout) finishCheckOut(r); else showToast('Esta cuenta ya está pagada.', 'info'); return; }
+        modalMode = 'payment'; payThenCheckout = checkout;
+        recordIdInput.value = r.id;
+        fields.innerHTML = `<div class="pay-summary"><strong>${esc(guestOf(r).name)}</strong><span>Habitación ${esc(roomNumber(r))} · Saldo ${money(bal)} · ${usd(bal)}</span></div>` +
+            row(input('input-pay-amount', 'Monto (Q)', 'number', bal.toFixed(2), priceAttrs), select('input-pay-method', 'Forma de pago', same(PAY_METHODS), 'Efectivo')) +
+            input('input-pay-note', 'Nota (opcional)', 'text', checkout ? 'Pago al salir' : '', 'maxlength="60" placeholder="Anticipo, saldo, número de recibo…"') +
+            (checkout ? '<p class="field-hint">Al cobrar todo el saldo se hace el check-out y la habitación queda por limpiar.</p>' : '<p class="field-hint">Podés cobrar una parte: el resto queda como saldo.</p>');
+        showModal(checkout ? 'Cobrar saldo y hacer check-out' : 'Registrar pago', false);
+        btnSubmit.textContent = checkout ? 'Cobrar y hacer check-out' : 'Registrar pago';
+        $('input-pay-amount').focus();
+    }
+    function savePayment() {
+        const r = reservationsData.find(x => x.id === recordIdInput.value);
+        const amount = Math.round(parseFloat($('input-pay-amount').value) * 100) / 100, bal = balanceOf(r);
+        const errors = {};
+        if (!(amount > 0)) errors['input-pay-amount'] = 'Ingrese un monto mayor que cero.';
+        else if (amount > bal) errors['input-pay-amount'] = `El saldo es ${money(bal)}: no se puede cobrar de más.`;
+        showErrors(errors);
+        if (Object.keys(errors).length) return;
+        const method = $('input-pay-method').value, note = $('input-pay-note').value.trim();
+        r.payments = r.payments || [];
+        r.payments.push({ id: newId('p'), at: new Date().toISOString(), amount, method, note });
+        logEvent('Pagos', 'Pago', DESCRIBE.Reservaciones(r), `${money(amount)} · ${method}${note ? ' · ' + note : ''} · Saldo: ${money(balanceOf(r))}`);
+        const out = payThenCheckout;
+        modalMode = null; payThenCheckout = false; btnSubmit.textContent = 'Guardar Cambios';
+        if (out && balanceOf(r) <= 0) { finishCheckOut(r); return; }
+        render();
+        openDetail(r);
+        showToast(balanceOf(r) > 0 ? `Pago de ${money(amount)} registrado. Saldo: ${money(balanceOf(r))}` : `Pago de ${money(amount)} registrado. Cuenta pagada.`);
     }
 
     const options = (list, value) => list.map(([v, label, extra = '']) => `<option value="${esc(v)}"${String(v) === String(value ?? '') ? ' selected' : ''}${extra}>${esc(label)}</option>`).join('');
@@ -768,6 +903,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const priceAttrs = 'min="0" step="0.01" inputmode="decimal"';
 
     function openModal(r = null) {
+        modalMode = null; payThenCheckout = false; btnSubmit.textContent = 'Guardar Cambios';
         const v = r || {};
         // Consumos: solo a estadías en curso (y la propia, si se está editando uno viejo).
         const stays = reservationsData.filter(x => inHouse(x) || x.id === v.resId).sort((a, b) => roomNumber(a).localeCompare(roomNumber(b), 'es', { numeric: true }));
@@ -880,6 +1016,7 @@ document.addEventListener('DOMContentLoaded', () => {
     crudForm.addEventListener('submit', e => {
         e.preventDefault();
         if (btnSubmit.hidden) return;
+        if (modalMode === 'payment') return savePayment();
         const id = recordIdInput.value;
         const [data, errors] = readForm(id);
         showErrors(errors);
@@ -1184,9 +1321,9 @@ document.addEventListener('DOMContentLoaded', () => {
     let voucherSeq = 1;
     const rate = () => { const n = parseFloat($('exchange-rate').value); return n > 0 ? n : DEFAULT_RATE; };
     const usd = q => `US$${(q / rate()).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    // Cuentas: quien está alojado y quien sale hoy (todavía tiene que pagar).
+    // Cuentas abiertas: quien hizo check-in y todavía no hizo check-out.
     const openAccounts = () => reservationsData
-        .filter(r => r.status === 'confirmed' && r.checkin <= iso(0) && iso(0) <= r.checkout)
+        .filter(inHouse)
         .sort((a, b) => roomNumber(a).localeCompare(roomNumber(b), 'es', { numeric: true }));
     const chargesOf = r => billingData.filter(b => b.resId === r.id).sort((a, b) => a.date.localeCompare(b.date));
 
@@ -1194,19 +1331,30 @@ document.addEventListener('DOMContentLoaded', () => {
         const list = openAccounts();
         $('exchange-rate').toggleAttribute('aria-invalid', !(parseFloat($('exchange-rate').value) > 0));
         $('accounts-grid').innerHTML = list.length ? list.map(r => {
-            const charges = chargesOf(r), total = sum(charges, b => b.amount);
-            const leaving = r.checkout === iso(0);
+            const charges = chargesOf(r), bal = balanceOf(r);
+            const leaving = r.checkout <= iso(0);
             return `<article class="account-card">
                 <div class="account-top">${roomChip(r)}${leaving ? badge('departure', 'Sale hoy') : badge('inhouse', 'Alojado')}</div>
                 <h4>${esc(guestOf(r).name)}</h4>
                 <p class="account-meta">${fmtDate(r.checkin)} al ${fmtDate(r.checkout)} · ${charges.length} ${charges.length === 1 ? 'consumo' : 'consumos'}</p>
-                <p class="account-total"><strong>${money(total)}</strong><span>${usd(total)}</span></p>
+                <dl class="account-lines">
+                    <div><dt>Hospedaje</dt><dd>${money(stayTotal(r))}</dd></div>
+                    <div><dt>Consumos</dt><dd>${money(chargesSum(r))}</dd></div>
+                    <div><dt>Pagado</dt><dd>− ${money(paidOf(r))}</dd></div>
+                </dl>
+                <p class="account-total ${bal > 0 ? 'due' : 'paid'}"><strong>${bal > 0 ? money(bal) : 'Pagada'}</strong><span>${bal > 0 ? `Saldo · ${usd(bal)}` : 'Sin saldo'}</span></p>
+                <div class="account-actions">
+                    <button type="button" class="btn-secondary" data-act="pay" data-res="${r.id}"${bal > 0 ? '' : ' disabled'}>Cobrar</button>
+                    <button type="button" class="btn-primary" data-act="checkout" data-res="${r.id}">Check-out</button>
+                </div>
                 <button type="button" class="btn-secondary btn-voucher" data-res="${r.id}"${charges.length ? '' : ' disabled'}>${charges.length ? 'Imprimir voucher' : 'Sin consumos'}</button>
             </article>`;
         }).join('') : '<p class="account-empty">No hay huéspedes alojados hoy.</p>';
     }
     $('exchange-rate').addEventListener('input', renderAccounts);
     $('accounts-grid').addEventListener('click', e => {
+        const act = e.target.closest('[data-act]');
+        if (act) { stayAction(act.dataset.act, reservationsData.find(r => r.id === act.dataset.res)); return; }
         const btn = e.target.closest('.btn-voucher');
         if (btn) printVoucher(reservationsData.find(r => r.id === btn.dataset.res));
     });

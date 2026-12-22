@@ -2650,3 +2650,32 @@ tr.row-flash td { animation: row-flash 2.4s ease-out; }
 
 /* Los círculos decorativos del fondo no deben ensanchar la página en el celular */
 html { overflow-x: clip; }
+
+/* Check-in, check-out y pagos */
+.btn-stay { border: 0; border-radius: 10px; padding: 7px 12px; font: 700 12px/1 Inter, sans-serif; cursor: pointer; white-space: nowrap; }
+.btn-stay.in { background: #4b7a53; color: #fff; }
+.btn-stay.out { background: #2b6488; color: #fff; }
+.btn-stay:hover { filter: brightness(1.08); }
+.account-box { display: grid; gap: 10px; padding: 14px 16px; border-radius: 14px; background: var(--input-bg); border: 1px solid var(--glass-border); }
+.account-box h4 { margin: 0; font-size: 14px; }
+.account-lines { display: grid; gap: 4px; margin: 0; font-size: 13px; }
+.account-lines > div { display: flex; justify-content: space-between; gap: 10px; }
+.account-lines dt { color: var(--text-sub); }
+.account-lines dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.account-balance { padding-top: 6px; border-top: 1px dashed var(--divider); font-size: 15px; }
+.account-balance.due dd { color: var(--danger-color); }
+.account-balance.paid dd { color: var(--success-color); }
+.pay-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 12px; }
+.pay-list li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 8px; border-radius: 8px; background: var(--card-bg); }
+.pay-list span { color: var(--text-sub); }
+.pay-empty { margin: 0; font-size: 12px; color: var(--text-sub); }
+.stay-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.stay-actions:empty { display: none; }
+.stay-actions .btn-stay { padding: 10px 16px; font-size: 13px; }
+.pay-summary { display: grid; gap: 2px; margin-bottom: 14px; padding: 12px 14px; border-radius: 12px; background: var(--input-bg); }
+.pay-summary span { font-size: 13px; color: var(--text-sub); }
+.account-total.due strong { color: var(--danger-color); }
+.account-total.paid strong { color: var(--success-color); }
+.account-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.account-actions button { padding: 9px 10px; }
+.badge-status.done { background: rgba(87, 100, 112, .12); color: var(--text-sub); border-color: rgba(87, 100, 112, .25); }
