@@ -2927,3 +2927,9 @@ html { overflow-x: clip; }
 .tour-actions .btn-primary, .tour-actions .btn-secondary { padding: 8px 14px; font-size: 13px; border-radius: 10px; }
 .tour-actions .link-btn { color: var(--text-sub); font-size: 12.5px; }
 @media (prefers-reduced-motion: reduce) { .tour-spot, .tour-card { transition: none; } }
+
+/* ---------- Factura simulada ---------- */
+.check-line { display: flex; align-items: center; gap: 8px; margin: 4px 0 2px; font-size: 13px; color: var(--text-main); cursor: pointer; }
+#modal-form-fields .check-line input { width: auto; padding: 0; accent-color: var(--icon-active); -webkit-appearance: auto; appearance: auto; }
+.btn-invoice-main { border-color: var(--icon-active) !important; color: var(--icon-active); font-weight: 700; }
+.account-card .account-actions + .account-actions { margin-top: 6px; }

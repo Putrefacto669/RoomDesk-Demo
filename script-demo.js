@@ -383,7 +383,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ============================================================
     const LOG_TYPE = { Reservaciones: 'Reservaciones', Huéspedes: 'Huéspedes', Habitaciones: 'Habitaciones', Consumo: 'Consumo', 'Config. Canal': 'Canales' };
     const LOG_TYPES = ['Huéspedes', 'Reservaciones', 'Pagos', 'Mensajes', 'Habitaciones', 'Limpieza', 'Tarifas', 'Consumo', 'Canales', 'Usuarios'];
-    const ACTION_BADGE = { Alta: 'arrival', Edición: 'channel', Baja: 'departure', Voucher: 'pending', Ingreso: 'arrival', Salida: 'departure', 'Check-in': 'arrival', 'Check-out': 'departure', Pago: 'inhouse', Reembolso: 'departure', Cancelación: 'departure', Cierre: 'channel', Sucia: 'departure', Limpieza: 'pending', Limpia: 'arrival', Inspección: 'inhouse', Bloqueo: 'pending', Desbloqueo: 'arrival', Mensaje: 'channel' };
+    const ACTION_BADGE = { Alta: 'arrival', Edición: 'channel', Baja: 'departure', Voucher: 'pending', Ingreso: 'arrival', Salida: 'departure', 'Check-in': 'arrival', 'Check-out': 'departure', Pago: 'inhouse', Reembolso: 'departure', Cancelación: 'departure', Cierre: 'channel', Sucia: 'departure', Limpieza: 'pending', Limpia: 'arrival', Inspección: 'inhouse', Bloqueo: 'pending', Desbloqueo: 'arrival', Mensaje: 'channel', Factura: 'inhouse' };
     const roomStateName = s => s === 'Mantenimiento' ? 'En mantenimiento' : 'Disponible';
     const docOf = g => g.doc ? `${g.docType || 'Documento'} · ${g.doc}` : '—';
     const roomInfo = r => (HOTEL ? HOTELS.typeOf(HOTEL, r.type) : { name: r.type, cap: '', beds: '', size: '', perks: [], blurb: '' });
@@ -399,7 +399,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Campos que se comparan al editar, para anotar qué cambió.
     const DIFF = {
         Reservaciones: [['Huésped', r => guestOf(r).name], ['Habitación', roomNumber], ['Entrada', r => fmtDate(r.checkin)], ['Salida', r => fmtDate(r.checkout)], ['Tarifa', r => money(r.price)], ['Canal', r => r.channel], ['Estado', r => statusNames[r.status]]],
-        Huéspedes: [['Nombre', g => g.name], ['Documento', docOf], ['Correo', g => g.email], ['Teléfono', g => phoneOf(g) || '—'], ['Preferencias', g => (g.prefs || []).join(', ') || '—'], ['Notas', g => g.notes || '—']],
+        Huéspedes: [['Nombre', g => g.name], ['Documento', docOf], ['Correo', g => g.email], ['Teléfono', g => phoneOf(g) || '—'], ['NIT', g => g.nit || 'CF'], ['Preferencias', g => (g.prefs || []).join(', ') || '—'], ['Notas', g => g.notes || '—']],
         Habitaciones: [['Número', r => r.number], ['Tipo', r => r.type], ['Tarifa', r => money(r.price)], ['Estado de la habitación', r => roomStateName(r.status)], ['Limpieza de la habitación', cleanLabel]],
         Consumo: [['Estadía', b => `Hab. ${roomNumber(b)} (${consumerOf(b)})`], ['Concepto', b => b.item], ['Categoría', b => b.category], ['Monto', b => money(b.amount)], ['Fecha', b => fmtDate(b.date)]],
         'Config. Canal': [['Nombre', c => c.name], ['Estado', c => c.active ? 'Activo' : 'Inactivo']],
@@ -1068,7 +1068,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     `<div class="detail-item detail-full guest-head"><p><strong>${esc(r.name)}</strong>${guestTags(r)}</p></div>` +
                     `<div class="detail-item detail-full"><div class="guest-kpis"><div><strong>${st.stays}</strong><span>${st.stays === 1 ? 'estadía' : 'estadías'}</span></div><div><strong>${st.nights}</strong><span>${st.nights === 1 ? 'noche' : 'noches'}</span></div><div><strong>${money(st.spent)}</strong><span>gastado</span></div><div><strong>${st.last ? fmtDate(st.last) : '—'}</strong><span>última visita</span></div></div></div>` +
                     (r.gender ? item('Género', esc(r.gender)) : '') + item('Documento', esc(docOf(r))) + item('Correo', esc(r.email)) + item('Teléfono', esc(phoneOf(r) || '—')) +
-                    (st.fav ? item('Canal preferido', esc(st.fav)) : '') +
+                    (st.fav ? item('Canal preferido', esc(st.fav)) : '') + item('NIT para factura', esc(r.nit || 'CF (Consumidor Final)')) +
                     item('Preferencias', (r.prefs || []).length ? r.prefs.map(x => `<span class="perk">${esc(x)}</span>`).join(' ') : '<span class="cell-subtext">Sin preferencias anotadas.</span>', true) +
                     item('Notas internas', r.notes ? esc(r.notes) : '<span class="cell-subtext">Sin notas.</span>', true) +
                     `<div class="detail-item detail-full"><label>Estadías</label><ul class="guest-timeline">${realRows.join('') + pastRows.join('') || '<li class="cell-subtext">Ninguna todavía.</li>'}</ul></div>` +
@@ -1584,7 +1584,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 ${stayButton(r)}
                 ${r.status !== 'cancelled' && !r.checkedIn ? `<button type="button" class="btn-stay cancel" data-act="cancel" data-res="${r.id}">Cancelar reserva</button>` : ''}
                 ${r.status === 'cancelled' && bal < 0 ? `<button type="button" class="btn-secondary" data-act="refund" data-res="${r.id}">Devolver ${money(-bal)}</button>` : ''}
+                ${canInvoice(r) && can('cash') ? `<button type="button" class="btn-secondary${r.checkedOut ? ' btn-invoice-main' : ''}" data-act="invoice" data-res="${r.id}">${(r.invoices || []).length ? 'Factura' : r.checkedOut ? 'Emitir factura' : 'Factura'}</button>` : ''}
             </div>
+            ${(r.invoices || []).length ? `<p class="pay-empty">Facturas: ${r.invoices.map(x => invoiceId(x.no)).join(', ')} (de prueba)</p>` : ''}
         </div>`;
     }
     fields.addEventListener('click', e => {
@@ -1602,6 +1604,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (act === 'pay') return openPayment(r, false);
         if (act === 'cancel') return openCancel(r);
         if (act === 'refund') return openRefund(r);
+        if (act === 'invoice') return openInvoice(r);
     }
 
     // ---------- Cancelación con penalidad y reembolso ----------
@@ -1685,7 +1688,7 @@ document.addEventListener('DOMContentLoaded', () => {
         logEvent('Reservaciones', 'Check-out', DESCRIBE.Reservaciones(r), `Cuenta cerrada: ${money(paidOf(r))} pagado`);
         render();
         if (isOpen()) openDetail(r);
-        showToast(`Check-out de ${guestOf(r).name}. La habitación ${roomNumber(r)} queda por limpiar.`);
+        showToast(`Check-out de ${guestOf(r).name}. La habitación ${roomNumber(r)} queda por limpiar. Podés emitir la factura desde la cuenta.`);
     }
     function openPayment(r, checkout) {
         const bal = balanceOf(r);
@@ -1749,6 +1752,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 row(select('input-guest-doctype', 'Documento', same(['DPI', 'Pasaporte', 'Otro']), v.docType || 'DPI'), input('input-guest-doc', 'Número de documento (opcional)', 'text', v.doc, 'autocomplete="off" placeholder="G12345678"')) +
                 input('input-guest-email', 'Correo Electrónico', 'email', v.email) +
                 `<div class="form-row phone-row">${select('input-guest-country', 'País', COUNTRIES.map(([c, n, d]) => [c, `${n} (${d})`]), v.country || 'GT')}${input('input-guest-phone', 'Teléfono (opcional)', 'tel', v.phone, 'inputmode="tel" autocomplete="tel-national" placeholder="5555 1234"')}</div>` +
+                input('input-guest-nit', 'NIT para factura (opcional, vacío = CF)', 'text', v.nit || '', 'maxlength="15" autocomplete="off" placeholder="CF"') +
                 input('input-guest-prefs', 'Preferencias (separadas por coma)', 'text', (v.prefs || []).join(', '), 'maxlength="160" placeholder="Planta baja, desayuno temprano, sin gluten"') +
                 group('input-guest-notes', 'Notas internas (el huésped no las ve)', `<textarea id="input-guest-notes" rows="2" maxlength="300" placeholder="Viene por trabajo, celebra un aniversario…">${esc(v.notes || '')}</textarea>`),
             Habitaciones: () =>
@@ -1827,7 +1831,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (channelsData.some(c => c.id !== id && c.name.toLowerCase() === data.name.toLowerCase())) errors['input-channel-name'] = 'Ya existe un canal con ese nombre.';
         } else if (kind() === 'Huéspedes') {
             data = { name: val('input-guest-name'), docType: val('input-guest-doctype'), doc: val('input-guest-doc').replace(/\s+/g, ' '), email: val('input-guest-email'), country: val('input-guest-country'), phone: val('input-guest-phone').replace(/\s+/g, ' '),
-                prefs: [...new Set(val('input-guest-prefs').split(',').map(x => x.trim()).filter(Boolean))].slice(0, 8), notes: val('input-guest-notes') };
+                prefs: [...new Set(val('input-guest-prefs').split(',').map(x => x.trim()).filter(Boolean))].slice(0, 8), notes: val('input-guest-notes'),
+                nit: normNit(val('input-guest-nit')) === 'CF' ? '' : normNit(val('input-guest-nit')) };
+            if (val('input-guest-nit') && !validNit(normNit(val('input-guest-nit')))) errors['input-guest-nit'] = 'Use CF o un NIT válido, por ejemplo 1234567-8.';
             const twin = findGuest(data.email, data.doc, id);
             if (twin) errors[normMail(twin.email) === normMail(data.email) ? 'input-guest-email' : 'input-guest-doc'] = `Ya está registrado: ${twin.name}. Usá su ficha para no duplicarlo.`;
             if (data.doc && !/^[A-Za-z0-9][A-Za-z0-9 -]{3,19}$/.test(data.doc)) errors['input-guest-doc'] = 'Use de 4 a 20 letras o números.';
@@ -1878,6 +1884,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (modalMode === 'cancel') return saveCancel();
         if (modalMode === 'block') return saveBlock();
         if (modalMode === 'message') return;
+        if (modalMode === 'invoice') return saveInvoice();
         const id = recordIdInput.value;
         const [data, errors] = readForm(id);
         showErrors(errors);
@@ -2229,7 +2236,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <button type="button" class="btn-secondary" data-act="pay" data-res="${r.id}"${bal > 0 ? '' : ' disabled'}>Cobrar</button>
                     <button type="button" class="btn-primary" data-act="checkout" data-res="${r.id}">Check-out</button>
                 </div>
-                <button type="button" class="btn-secondary btn-voucher" data-res="${r.id}"${charges.length ? '' : ' disabled'}>${charges.length ? 'Imprimir voucher' : 'Sin consumos'}</button>
+                <div class="account-actions"><button type="button" class="btn-secondary btn-voucher" data-res="${r.id}"${charges.length ? '' : ' disabled'}>${charges.length ? 'Imprimir voucher' : 'Sin consumos'}</button><button type="button" class="btn-secondary" data-act="invoice" data-res="${r.id}">Factura</button></div>
             </article>`;
         }).join('') : '<p class="account-empty">No hay huéspedes alojados hoy.</p>';
     }
@@ -2301,6 +2308,130 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         logEvent('Consumo', 'Voucher', `Voucher ${number} · Hab. ${roomNumber(r)} (${guestOf(r).name})`, `Total ${money(total)} · ${usd(total)} a Q${fx.toFixed(2)} por US$1`);
         showToast(`Voucher ${number} listo para imprimir`);
+    }
+
+    // ============================================================
+    // FACTURA SIMULADA (PDF): sin validez fiscal, no es FEL
+    // ============================================================
+    // Datos fiscales ficticios de cada hotel de ejemplo.
+    const FISCAL = {
+        'hotel-ejemplo': { razon: 'Hotel Ejemplo, S.A. (ficticia)', nit: '1234567-0' },
+        'posada-ejemplo': { razon: 'Posada Ejemplo, S.A. (ficticia)', nit: '2345678-0' },
+        'casa-lago-ejemplo': { razon: 'Casa del Lago Ejemplo, S.A. (ficticia)', nit: '3456789-0' },
+        'lodge-selva-ejemplo': { razon: 'Lodge Selva Ejemplo, S.A. (ficticia)', nit: '4567890-0' },
+    };
+    const fiscal = () => ({ ...(FISCAL[HOTEL_ID] || FISCAL['hotel-ejemplo']), dir: HOTEL?.place || 'Guatemala' });
+    const validNit = v => /^(CF|\d{4,12}-?[\dK])$/i.test(String(v || '').replace(/\s/g, ''));
+    const normNit = v => { const t = String(v || '').replace(/\s/g, '').toUpperCase(); return t === 'C/F' || t === 'C.F.' || !t ? 'CF' : t; };
+    const canInvoice = r => r && r.status !== 'pending' && accountTotal(r) > 0;
+    const invoiceTotal = r => accountTotal(r);
+    const nextInvoiceNo = () => 1 + Math.max(0, ...reservationsData.flatMap(r => (r.invoices || []).map(x => x.no)));
+    const invoiceId = no => `F-${String(no).padStart(6, '0')}`;
+    function openInvoice(r) {
+        if (!canInvoice(r)) return showToast('Esta cuenta todavía no tiene nada para facturar.', 'info');
+        const g = guestOf(r), last = (r.invoices || []).slice(-1)[0];
+        modalMode = 'invoice'; recordIdInput.value = r.id;
+        fields.innerHTML = `<div class="pay-summary"><strong>${esc(g.name)}</strong><span>Hab. ${esc(roomNumber(r))} · ${fmtDate(r.checkin)} al ${fmtDate(r.checkout)} · Total ${money(invoiceTotal(r))}</span></div>` +
+            input('input-inv-name', 'Nombre en la factura', 'text', last?.name || g.name, 'maxlength="80" autocomplete="off"') +
+            row(input('input-inv-nit', 'NIT', 'text', last?.nit || g.nit || 'CF', 'maxlength="15" autocomplete="off" placeholder="CF"'), input('input-inv-addr', 'Dirección', 'text', last?.addr || g.invoiceAddr || 'Ciudad', 'maxlength="80"')) +
+            `<label class="check-line"><input type="checkbox" id="input-inv-save" checked> Guardar el NIT en la ficha del huésped</label>` +
+            '<p class="field-hint">Si no da NIT, se factura a Consumidor Final (CF). Es un documento de prueba: no es una factura electrónica (FEL) ni se envía a la SAT.</p>' +
+            (last ? `<p class="field-hint">Ya se emitió la ${invoiceId(last.no)}${last.total === invoiceTotal(r) ? '; si no cambió nada se reimprime con el mismo número.' : `; la cuenta cambió (${money(last.total)} → ${money(invoiceTotal(r))}), así que sale una nueva.`}</p>` : '');
+        showModal('Factura', false);
+        btnSubmit.textContent = last && last.total === invoiceTotal(r) ? `Reimprimir ${invoiceId(last.no)}` : 'Emitir factura';
+        $('input-inv-nit').focus();
+    }
+    function saveInvoice() {
+        const r = reservationsData.find(x => x.id === recordIdInput.value);
+        if (!r) return;
+        const name = $('input-inv-name').value.trim(), nit = normNit($('input-inv-nit').value), addr = $('input-inv-addr').value.trim() || 'Ciudad';
+        const errors = {};
+        if (name.length < 2) errors['input-inv-name'] = 'Ingrese el nombre para la factura.';
+        if (!validNit(nit)) errors['input-inv-nit'] = 'Use CF o un NIT válido, por ejemplo 1234567-8.';
+        showErrors(errors);
+        if (Object.keys(errors).length) return;
+        if (!window.jspdf) { showToast('No se pudo cargar la librería de PDF. Revise su conexión y recargue la página.', 'error'); return; }
+        const g = guestOf(r), total = invoiceTotal(r);
+        if ($('input-inv-save').checked && g.id) { g.nit = nit === 'CF' ? '' : nit; g.invoiceAddr = addr === 'Ciudad' ? '' : addr; }
+        r.invoices = r.invoices || [];
+        const last = r.invoices.slice(-1)[0];
+        let inv;
+        if (last && last.total === total && last.nit === nit && last.name === name) inv = last;
+        else { inv = { no: nextInvoiceNo(), at: new Date().toISOString(), name, nit, addr, total }; r.invoices.push(inv); }
+        invoicePdf(r, inv);
+        logEvent('Pagos', 'Factura', `${invoiceId(inv.no)} · ${name}`, `NIT ${nit} · ${money(total)} · Hab. ${roomNumber(r)}${inv === last ? ' · reimpresión' : ''}`);
+        modalMode = null; btnSubmit.textContent = 'Guardar Cambios';
+        render(); openDetail(r, 'Reservaciones');
+        showToast(`Factura ${invoiceId(inv.no)} lista (documento de prueba).`);
+    }
+    function invoicePdf(r, inv) {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+        const W = 210, L = 18, R = W - 18, ink = PDF.ink, muted = PDF.muted, f = fiscal(), fx = rate();
+        doc.setProperties({ title: `Factura ${invoiceId(inv.no)} — ${inv.name}`, creator: 'RoomDesk' });
+        const t = (text, x, y, size, color = ink, style = 'normal', align = 'left') => { doc.setFont('helvetica', style); doc.setFontSize(size); doc.setTextColor(...color); doc.text(String(text), x, y, { align }); };
+        const hr = (y, color = PDF.line) => { doc.setDrawColor(...color); doc.setLineWidth(.3); doc.line(L, y, R, y); };
+        // Marca de agua: que no se confunda con una factura de verdad.
+        try { doc.setGState(new doc.GState({ opacity: 0.1 })); } catch (e) { }
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(58); doc.setTextColor(...PDF.blue);
+        doc.text('DOCUMENTO DE PRUEBA', W / 2, 190, { align: 'center', angle: 35 });
+        try { doc.setGState(new doc.GState({ opacity: 1 })); } catch (e) { }
+
+        pdfLogo(doc, 24, L, 24, 'left', PDF.brand);
+        t(f.razon, L, 33, 10.5, ink, 'bold');
+        t(`NIT ${f.nit} · ${f.dir}`, L, 38.5, 8.5, muted);
+        t(`Establecimiento: ${HOTEL_NAME}`, L, 43.5, 8.5, muted);
+        t('FACTURA', R, 24, 20, PDF.blue, 'bold', 'right');
+        t('SIMULADA · SIN VALIDEZ FISCAL', R, 30, 7.5, PDF.blue, 'bold', 'right');
+        t(`Serie DEMO · No. ${invoiceId(inv.no)}`, R, 37, 9.5, ink, 'bold', 'right');
+        t(`Fecha de emisión: ${fmtDate(toIso(new Date(inv.at)))} ${fmtTime(new Date(inv.at))}`, R, 42.5, 8.5, muted, 'normal', 'right');
+        hr(50);
+        // Cliente y estadía
+        let y = 58;
+        t('CLIENTE', L, y, 7.5, muted, 'bold'); t('ESTADÍA', 120, y, 7.5, muted, 'bold'); y += 5.5;
+        t(inv.name, L, y, 10.5, ink, 'bold'); t(`Habitación ${roomNumber(r)}`, 120, y, 10, ink, 'bold'); y += 5.5;
+        t(`NIT: ${inv.nit === 'CF' ? 'CF (Consumidor Final)' : inv.nit}`, L, y, 9); t(`${fmtDate(r.checkin)} al ${fmtDate(r.checkout)} · ${nights(r)} ${nights(r) === 1 ? 'noche' : 'noches'}`, 120, y, 9); y += 5;
+        t(`Dirección: ${inv.addr}`, L, y, 9); t(`Canal: ${r.channel}${r.webCode ? ` · ${r.webCode}` : ''}`, 120, y, 9); y += 10;
+        // Detalle
+        const cols = [L, L + 16, R - 34, R];
+        doc.setFillColor(...PDF.soft); doc.rect(L, y - 5, R - L, 8, 'F');
+        t('Cant.', cols[0] + 2, y, 8, muted, 'bold'); t('Descripción', cols[1], y, 8, muted, 'bold'); t('Precio', cols[2], y, 8, muted, 'bold', 'right'); t('Total', cols[3] - 2, y, 8, muted, 'bold', 'right');
+        y += 9;
+        const room = roomsData.find(x => x.id === r.roomId);
+        const lines = r.status === 'cancelled'
+            ? [[1, `Penalidad por cancelación · Habitación ${roomNumber(r)} · ${fmtDate(r.checkin)} al ${fmtDate(r.checkout)}`, r.penalty || 0]]
+            : [[nights(r), `Hospedaje · ${room ? roomInfo(room).name : 'Habitación'} (${roomNumber(r)}) · ${fmtDate(r.checkin)} al ${fmtDate(r.checkout)}`, r.price]];
+        chargesOf(r).forEach(b => lines.push([1, `${b.item} · ${b.category} · ${fmtDate(b.date)}`, b.amount]));
+        lines.forEach(([q, d, p]) => {
+            const wrap = doc.setFontSize(9) && doc.splitTextToSize(d, cols[2] - cols[1] - 22);
+            t(q, cols[0] + 2, y, 9); doc.setFont('helvetica', 'normal'); doc.setTextColor(...ink); wrap.forEach((l, i) => doc.text(l, cols[1], y + i * 4.4));
+            t(money(p), cols[2], y, 9, ink, 'normal', 'right'); t(money(q * p), cols[3] - 2, y, 9, ink, 'bold', 'right');
+            y += wrap.length * 4.4 + 3;
+            if (y > 230) { doc.addPage(); y = 24; }
+        });
+        hr(y); y += 7;
+        const total = inv.total, iva = Math.round(total * 12 / 112 * 100) / 100;
+        const sumRow = (label, value, bold = false, size = 9.5) => { t(label, R - 60, y, size, bold ? ink : muted, bold ? 'bold' : 'normal'); t(value, R - 2, y, size, ink, bold ? 'bold' : 'normal', 'right'); y += size > 10 ? 8 : 6; };
+        sumRow('Subtotal', money(total - iva));
+        sumRow('IVA (12%, incluido)', money(iva));
+        sumRow('TOTAL', money(total), true, 13);
+        t(`Equivale a ${usd(total)} (referencia: Q${fx.toFixed(2)} por US$1)`, R - 2, y - 2, 8, muted, 'normal', 'right'); y += 8;
+        // Pagos
+        const pays = [...(r.payments || [])].sort((a, b) => a.at.localeCompare(b.at));
+        t('PAGOS RECIBIDOS', L, y, 7.5, muted, 'bold'); y += 5.5;
+        if (!pays.length) { t('Sin pagos registrados.', L, y, 9, muted); y += 6; }
+        pays.forEach(p => { t(`${fmtWhen(p.at)} · ${p.method}${p.note ? ` · ${p.note}` : ''}`, L, y, 9); t(signed(p.amount), R - 2, y, 9, ink, 'bold', 'right'); y += 5.5; });
+        const bal = balanceOf(r);
+        y += 1; hr(y); y += 6;
+        t(bal > 0 ? 'Saldo pendiente' : 'Cuenta pagada', L, y, 10, ink, 'bold'); t(bal > 0 ? money(bal) : money(0), R - 2, y, 10, ink, 'bold', 'right');
+        // Pie
+        const fy = 272;
+        hr(fy - 6, PDF.blue);
+        t('Documento de prueba sin validez fiscal. No es una Factura Electrónica en Línea (FEL) ni está certificada por la SAT.', W / 2, fy, 8, PDF.blue, 'bold', 'center');
+        t('Generado con la demo de RoomDesk · empresa, NIT y huésped son datos ficticios.', W / 2, fy + 5, 7.5, muted, 'normal', 'center');
+        const url = doc.output('bloburl');
+        const name = `factura_${invoiceId(inv.no)}_hab${roomNumber(r)}.pdf`;
+        if (!window.open(url, '_blank')) { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
     }
 
     // ============================================================
@@ -2565,6 +2696,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return null;
     }
     function tourPlace() {
+        if (!tour) return; // se cerró mientras esperaba el próximo cuadro
         const step = tour.steps[tour.i], el = tourTarget(step), spot = $('tour-spot'), card = $('tour-card');
         if (!el) { spot.hidden = true; card.classList.add('center'); card.style.left = card.style.top = ''; return; }
         const r = el.getBoundingClientRect(), pad = 6, vw = innerWidth, vh = innerHeight;
@@ -2594,7 +2726,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('tour-next').textContent = i === tour.steps.length - 1 ? 'Listo' : i === 0 ? 'Empezar' : 'Siguiente';
         const el = tourTarget(step);
         if (el) { const r = el.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 40) el.scrollIntoView({ block: r.height > innerHeight * 0.6 ? 'start' : 'center' }); }
-        requestAnimationFrame(() => { tourPlace(); $('tour-next').focus(); });
+        requestAnimationFrame(() => { if (!tour) return; tourPlace(); $('tour-next').focus(); });
     }
     function startTour() {
         if (tour) return;
