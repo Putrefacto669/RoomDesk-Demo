@@ -189,6 +189,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let idCounter = 100;
     const newId = prefix => `${prefix}${idCounter++}`;
+    // Guardado: se activa recién después de cargar lo guardado (ver "GUARDADO DE LA DEMO").
+    var stateReady = false, saveTimer;
+    function queueSave() { if (!stateReady) return; clearTimeout(saveTimer); saveTimer = setTimeout(saveState, 400); }
 
     const guestOf = r => guestsData.find(g => g.id === r.guestId) || {};
     const roomNumber = r => roomsData.find(x => x.id === r.roomId)?.number || '—';
@@ -239,7 +242,8 @@ document.addEventListener('DOMContentLoaded', () => {
     $('crud-title').textContent = `Bienvenido, ${USER}`;
 
     $('logout-btn').addEventListener('click', async () => {
-        if (!await confirmAction('Los cambios que hizo en la demo se van a perder.', { title: '¿Cerrar sesión?', okText: 'Cerrar sesión' })) return;
+        if (!await confirmAction('Tus cambios quedan guardados en este navegador. Para empezar de cero usá "Reiniciar demo".', { title: '¿Cerrar sesión?', okText: 'Cerrar sesión' })) return;
+        saveState();
         try { ['roomdesk_demo_session', 'roomdesk_demo_hotel', 'roomdesk_demo_user', 'roomdesk_demo_role'].forEach(k => sessionStorage.removeItem(k)); } catch (e) { }
         window.location.href = 'index.html';
     });
@@ -572,6 +576,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function render() {
         syncWeb();
+        queueSave();
         if (HOTEL) HOTELS.saveRooms(HOTEL_ID, roomsData);
         const isDashboard = currentSection === 'Dashboard';
         const isReports = currentSection === 'Reportes';
@@ -1110,7 +1115,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </dl>`;
         $('cash-status').innerHTML = closed ? badge('confirmed', `Cerrada por ${closed.by} · ${fmtWhen(closed.at).split(' ').slice(1).join(' ')}`) : badge('pending', 'Abierta');
         $('btn-cash-close').textContent = closed ? 'Cerrar de nuevo' : 'Cerrar caja';
-        $('cash-closures').innerHTML = cashClosures.length ? `<h5>Cierres de esta sesión</h5><ul class="cash-list">${cashClosures.map(x => `<li><span><strong>${fmtDate(x.date)}</strong> · ${esc(x.by)} · ${fmtWhen(x.at)}</span><span>Neto ${money(x.net)} · ${x.diff === 0 ? 'Cuadró' : `${x.diff > 0 ? 'Sobraron' : 'Faltaron'} ${money(Math.abs(x.diff))}`}</span></li>`).join('')}</ul>` : '';
+        $('cash-closures').innerHTML = cashClosures.length ? `<h5>Cierres anteriores</h5><ul class="cash-list">${cashClosures.map(x => `<li><span><strong>${fmtDate(x.date)}</strong> · ${esc(x.by)} · ${fmtWhen(x.at)}</span><span>Neto ${money(x.net)} · ${x.diff === 0 ? 'Cuadró' : `${x.diff > 0 ? 'Sobraron' : 'Faltaron'} ${money(Math.abs(x.diff))}`}</span></li>`).join('')}</ul>` : '';
     }
     ['cash-date', 'cash-opening', 'cash-counted'].forEach(id => $(id).addEventListener('input', renderCash));
     const cashReport = c => {
@@ -1298,6 +1303,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (r) { r.sent = r.sent || {}; r.sent[msgCtx.tpl] = new Date().toISOString(); }
             logEvent('Mensajes', 'Mensaje', g.name, `${MSG_NAMES[msgCtx.tpl]} · ${how}${r ? ` · Hab. ${roomNumber(r)}` : ''}`);
             if (currentSection === 'Dashboard') renderMsgSuggestions();
+            queueSave();
         };
         $('msg-wa').addEventListener('click', e => { if (!e.currentTarget.href) { e.preventDefault(); return showToast('Este huésped no tiene teléfono registrado.', 'warning'); } sent('WhatsApp'); });
         $('msg-mail').addEventListener('click', e => { if (!e.currentTarget.href) { e.preventDefault(); return showToast('Este huésped no tiene correo registrado.', 'warning'); } sent('correo'); });
@@ -2473,8 +2479,68 @@ document.addEventListener('DOMContentLoaded', () => {
     // ============================================================
     // 9. INICIO
     // ============================================================
+    // ============================================================
+    // GUARDADO DE LA DEMO: lo que se hace en el panel queda en este navegador
+    // ============================================================
+    // Un estado por hotel. "Reiniciar demo" lo borra y vuelve a los datos de ejemplo.
+    const STATE_KEY = 'roomdesk_demo_estado', STATE_V = 1;
+    const readStates = () => { try { const v = JSON.parse(localStorage.getItem(STATE_KEY)); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } };
+    let savedAt = null;
+    const snapshot = () => JSON.stringify({ guests: guestsData, reservations: reservationsData, billing: billingData, channels: channelsData,
+        history: historyData.map(h => ({ ...h, at: new Date(h.at).toISOString() })), cash: cashClosures });
+    let lastSaved = '';
+    // Solo guarda si algo cambió: abrir la demo sin tocar nada no deja nada guardado.
+    function saveState() {
+        const data = snapshot();
+        if (data === lastSaved) return;
+        const all = readStates();
+        const at = new Date();
+        all[HOTEL_ID] = { v: STATE_V, savedAt: at.toISOString(), idCounter, ...JSON.parse(data) };
+        try { localStorage.setItem(STATE_KEY, JSON.stringify(all)); lastSaved = data; savedAt = at; } catch (e) { }
+        renderSaveInfo();
+    }
+    window.addEventListener('beforeunload', () => { if (stateReady) saveState(); });
+    function loadState() {
+        const st = readStates()[HOTEL_ID];
+        if (!st || st.v !== STATE_V || !Array.isArray(st.reservations) || !Array.isArray(st.guests)) return false;
+        guestsData = st.guests; reservationsData = st.reservations;
+        billingData = Array.isArray(st.billing) ? st.billing : billingData;
+        channelsData = Array.isArray(st.channels) ? st.channels : channelsData;
+        historyData = (st.history || []).map(h => ({ ...h, at: new Date(h.at) }));
+        cashClosures.splice(0, cashClosures.length, ...(st.cash || []));
+        idCounter = Math.max(idCounter, st.idCounter || 0);
+        savedAt = st.savedAt ? new Date(st.savedAt) : null;
+        return true;
+    }
+    function renderSaveInfo() {
+        const el = $('save-info');
+        if (el) el.textContent = savedAt ? `Guardado ${fmtDate(toIso(savedAt))} ${fmtTime(savedAt)}` : 'Sin cambios guardados';
+    }
+    $('btn-reset-demo')?.addEventListener('click', async () => {
+        if (!await confirmAction(`Se borran las reservas, pagos, cierres y demás cambios de ${HOTEL_NAME} en este navegador, también las reservas hechas en RoomBooking para este hotel. Vuelven los datos de ejemplo.`, { title: '¿Reiniciar la demo?', okText: 'Reiniciar demo' })) return;
+        clearTimeout(saveTimer);
+        stateReady = false; // que no se vuelva a guardar al recargar
+        const drop = (key, fn) => { try { const v = JSON.parse(localStorage.getItem(key)); if (v) localStorage.setItem(key, JSON.stringify(fn(v))); } catch (e) { } };
+        drop(STATE_KEY, v => { delete v[HOTEL_ID]; return v; });
+        if (HOTELS) {
+            drop(HOTELS.KEY_ROOMS, v => { delete v[HOTEL_ID]; return v; });
+            drop(HOTELS.KEY_RATES, v => { delete v[HOTEL_ID]; return v; });
+        }
+        drop(WEB_KEY, v => Array.isArray(v) ? v.filter(b => !ofHotel(b)) : v);
+        try { sessionStorage.setItem('roomdesk_demo_reset', '1'); } catch (e) { }
+        location.reload();
+    });
+    const restored = loadState();
+    // Si hay un estado guardado, se respetan sus reservas web y solo se suman las nuevas.
+    if (restored) syncWeb();
+    lastSaved = snapshot();
+    stateReady = true;
+
     renderSavedReports();
     applyRole();
+    renderSaveInfo();
+    if (readSession('roomdesk_demo_reset')) { try { sessionStorage.removeItem('roomdesk_demo_reset'); } catch (e) { } setTimeout(() => showToast('Demo reiniciada: volvieron los datos de ejemplo.', 'info'), 400); }
+    else if (restored) setTimeout(() => showToast(`Seguís donde lo dejaste${savedAt ? ` (${fmtDate(toIso(savedAt))} ${fmtTime(savedAt)})` : ''}.`, 'info'), 400);
     const webPending = reservationsData.filter(r => r.webCode && r.status === 'pending').length;
     if (webPending && can('front')) setTimeout(() => showToast(`Tenés ${webPending} ${webPending === 1 ? 'reserva web pendiente' : 'reservas web pendientes'} de confirmar.`, 'info', 5000), 900);
 });

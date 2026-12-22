@@ -193,6 +193,10 @@
     'Llega mañana: recordale la hora de check-in.': 'Arrives tomorrow: remind them of the check-in time.', 'Ya se fue: agradecele y pedile una reseña.': 'Already left: thank them and ask for a review.',
     'Este huésped no tiene teléfono registrado.': 'This guest has no phone on file.', 'Este huésped no tiene correo registrado.': 'This guest has no email on file.',
     'Texto copiado. Pegalo donde quieras.': 'Text copied. Paste it wherever you like.', 'Seleccioné el texto: copialo con Ctrl+C.': 'The text is selected: copy it with Ctrl+C.',
+    // ---------- Guardado de la demo ----------
+    'Reiniciar demo': 'Reset demo', 'Sin cambios guardados': 'No saved changes', '¿Reiniciar la demo?': 'Reset the demo?', 'Cierres anteriores': 'Previous closes',
+    'Demo reiniciada: volvieron los datos de ejemplo.': 'Demo reset: the sample data is back.',
+    'Tus cambios quedan guardados en este navegador. Para empezar de cero usá "Reiniciar demo".': 'Your changes stay saved in this browser. To start over, use "Reset demo".',
     // ---------- Buscador ----------
     '¿Qué quiere buscar?': 'What do you want to search?', 'Marque al menos una opción para buscar.': 'Tick at least one option to search.',
     'Escriba un nombre, número de habitación, correo, teléfono, país o concepto.': 'Type a name, room number, email, phone, country or item.',
@@ -220,6 +224,9 @@
     [/^Prefiere: (.+)$/, (m, l) => `Prefers: ${l.split(', ').map(x => T(x)).join(', ')}`],
     [/^Ya está registrado: (.+)\. Usá su ficha para no duplicarlo\.$/, '$1 is already registered. Use their profile to avoid duplicates.'],
     [/^Nueva reserva web: (.+) vuelve \((\d+) estadías\) · Hab\. (\S+)$/, 'New web booking: $1 is back ($2 stays) · Room $3'],
+    [/^Guardado (\S+) (.+)$/, (m, d, t) => `Saved ${d} ${T(t)}`],
+    [/^Seguís donde lo dejaste \((\S+) (.+)\)\.$/, (m, d, t) => `Picking up where you left off (${d} ${T(t)}).`], [/^Seguís donde lo dejaste\.$/, 'Picking up where you left off.'],
+    [/^Se borran las reservas, pagos, cierres y demás cambios de (.+) en este navegador, también las reservas hechas en RoomBooking para este hotel\. Vuelven los datos de ejemplo\.$/, 'This deletes the bookings, payments, closes and other changes for $1 in this browser, including bookings made on RoomBooking for this hotel. The sample data comes back.'],
     [/^Desde las (.+)$/, (m, t) => `Since ${T(t)}`],
     [/^Llegan hoy y todavía no están limpias: (.+)\. Empezá por esas\.$/, 'Arriving today and still not clean: $1. Start with those.'],
     [/^Limpieza de la habitación (\S+) en curso\.$/, 'Room $1 is being cleaned.'],

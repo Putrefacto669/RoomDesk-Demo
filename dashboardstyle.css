@@ -2883,3 +2883,7 @@ html { overflow-x: clip; }
 .detail-actions .btn-secondary:hover, .msg-actions .btn-secondary:hover { border-color: var(--icon-active); }
 .guest-timeline li { grid-template-columns: auto minmax(0, 1fr) auto auto; }
 .tl-what { white-space: normal; }
+
+/* ---------- Guardado de la demo ---------- */
+.demo-save { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 6px 0; font-size: 11px; color: var(--text-sub); }
+.demo-save .link-btn { font-size: 11.5px; color: var(--danger-color); }
