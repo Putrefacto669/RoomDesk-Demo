@@ -2679,3 +2679,25 @@ html { overflow-x: clip; }
 .account-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .account-actions button { padding: 9px 10px; }
 .badge-status.done { background: rgba(87, 100, 112, .12); color: var(--text-sub); border-color: rgba(87, 100, 112, .25); }
+
+/* Tarifas por temporada */
+.rates-box { flex-direction: column; gap: 16px; margin-top: 24px; }
+.rate-pct { display: inline-block; padding: 4px 10px; border-radius: 99px; font-weight: 700; font-size: 13px; }
+.rate-pct.up { background: rgba(176, 127, 54, .16); color: var(--warning-color); }
+.rate-pct.down { background: rgba(75, 122, 83, .16); color: var(--success-color); }
+.rate-toggle { width: 42px; height: 24px; border-radius: 99px; border: 0; padding: 3px; background: var(--divider); cursor: pointer; display: flex; transition: background-color .2s; }
+.rate-toggle span { width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .2s; }
+.rate-toggle[aria-pressed="true"] { background: var(--icon-active); }
+.rate-toggle[aria-pressed="true"] span { transform: translateX(18px); }
+.rate-preview h4 { margin: 0 0 8px; font-size: 14px; }
+.rate-grid { border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; min-width: 640px; width: 100%; }
+.rate-grid th, .rate-grid td { padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--divider); }
+.rate-grid thead th { font-weight: 600; color: var(--text-sub); }
+.rate-grid thead th span, .rate-grid tbody th span { display: block; font-weight: 700; color: var(--text-main); }
+.rate-grid tbody th { text-align: left; white-space: nowrap; }
+.rate-grid tbody th span { font-weight: 400; font-size: 11px; color: var(--text-sub); }
+.rate-grid td.up { background: rgba(176, 127, 54, .14); color: var(--warning-color); font-weight: 700; }
+.rate-grid td.down { background: rgba(75, 122, 83, .14); color: var(--success-color); font-weight: 700; }
+.rate-types { display: flex; flex-wrap: wrap; gap: 8px 14px; border: 1px solid var(--glass-border); border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; }
+.rate-types legend { padding: 0 4px; font-size: 13px; font-weight: 600; }
+.rate-types label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }

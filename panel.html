@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="icon" type="image/png" href="img/favicon.png">
-    <link rel="stylesheet" href="dashboardstyle.css?v=10">
+    <link rel="stylesheet" href="dashboardstyle.css?v=11">
     <script>
         // Sin sesión de demo se vuelve al login. Es solo una muestra: no protege datos reales.
         (function () {
@@ -444,6 +444,19 @@
                 </div>
             </section>
 
+            <!-- Tarifas por temporada (solo en Habitaciones) -->
+            <section class="data-box rates-box" id="rates-section" style="display: none;" aria-labelledby="rates-title">
+                <div class="accounts-head">
+                    <div>
+                        <h3 id="rates-title">Tarifas por temporada</h3>
+                        <p class="gantt-range">Suben o bajan el precio base en esas fechas, cada año. El booking las cobra al instante.</p>
+                    </div>
+                    <button type="button" class="btn-primary" id="btn-add-rate">+ Añadir temporada</button>
+                </div>
+                <div class="table-responsive" id="rates-list"></div>
+                <div class="rate-preview" id="rate-preview"></div>
+            </section>
+
         </main>
     </div>
 
@@ -483,10 +496,10 @@
     <!-- Scripts -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="i18n.js?v=3"></script>
-    <script src="../Booking-Roomdesk/i18n-hoteles.js?v=1"></script>
-    <script src="i18n-demo.js?v=7"></script>
-    <script src="../Booking-Roomdesk/hoteles.js?v=6"></script>
-    <script src="script-demo.js?v=15"></script>
+    <script src="../Booking-Roomdesk/i18n-hoteles.js?v=2"></script>
+    <script src="i18n-demo.js?v=8"></script>
+    <script src="../Booking-Roomdesk/hoteles.js?v=7"></script>
+    <script src="script-demo.js?v=16"></script>
 
     <script>
         // ============================================================

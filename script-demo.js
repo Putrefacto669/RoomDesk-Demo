@@ -292,7 +292,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // HISTORIAL DE MOVIMIENTOS
     // ============================================================
     const LOG_TYPE = { Reservaciones: 'Reservaciones', Huéspedes: 'Huéspedes', Habitaciones: 'Habitaciones', Consumo: 'Consumo', 'Config. Canal': 'Canales' };
-    const LOG_TYPES = ['Huéspedes', 'Reservaciones', 'Pagos', 'Habitaciones', 'Consumo', 'Canales', 'Usuarios'];
+    const LOG_TYPES = ['Huéspedes', 'Reservaciones', 'Pagos', 'Habitaciones', 'Tarifas', 'Consumo', 'Canales', 'Usuarios'];
     const ACTION_BADGE = { Alta: 'arrival', Edición: 'channel', Baja: 'departure', Voucher: 'pending', Ingreso: 'arrival', Salida: 'departure', 'Check-in': 'arrival', 'Check-out': 'departure', Pago: 'inhouse' };
     const roomStateName = s => s === 'Mantenimiento' ? 'En mantenimiento' : 'Disponible';
     const docOf = g => g.doc ? `${g.docType || 'Documento'} · ${g.doc}` : '—';
@@ -484,6 +484,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const isHistory = currentSection === 'Historial';
         $('crud-actions-panel').style.display = isDashboard || isReports || isHistory ? 'none' : 'flex';
         $('accounts-section').style.display = currentSection === 'Consumo' ? 'flex' : 'none';
+        $('rates-section').style.display = currentSection === 'Habitaciones' && HOTEL ? 'flex' : 'none';
+        if (currentSection === 'Habitaciones' && HOTEL) renderRates();
         if (currentSection === 'Consumo') renderAccounts();
         $('history-filters').hidden = !isHistory;
         if (isHistory) renderHistoryFilters();
@@ -693,7 +695,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return showToast(`La habitación ${slot.room.number} ya está ocupada esa noche${busy ? ` por ${guestOf(busy).name}` : ''}. No se pueden guardar dos reservas encima.`, 'warning');
         }
         ghost.remove();
-        openModal({ roomId: slot.room.id, price: slot.room.price, checkin: slot.night, checkout: addDays(slot.night, 1) });
+        openModal({ roomId: slot.room.id, price: HOTEL ? HOTELS.stayQuote(HOTEL, slot.room, slot.night, addDays(slot.night, 1)).avg : slot.room.price, checkin: slot.night, checkout: addDays(slot.night, 1) });
     });
 
     function listFor(section) {
@@ -788,6 +790,96 @@ document.addEventListener('DOMContentLoaded', () => {
         modalMode = null; btnSubmit.textContent = 'Guardar Cambios';
         showModal(title, true);
     }
+
+    // ============================================================
+    // TARIFAS POR TEMPORADA (se guardan por hotel y las usa el booking)
+    // ============================================================
+    const MONTHS_ES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    const mdLabel = md => `${+md.slice(3)} ${MONTHS_ES[+md.slice(0, 2) - 1]}`;
+    const ruleText = r => `${r.pct > 0 ? '+' : ''}${r.pct}%`;
+    let editingRate = null;
+    function renderRates() {
+        const rules = HOTELS.rulesOf(HOTEL);
+        const types = [...new Set(roomsData.map(x => x.type))];
+        $('rates-list').innerHTML = `<table class="crud-table rates-table"><thead><tr><th>Temporada</th><th>Fechas</th><th>Noches</th><th>Aplica a</th><th>Ajuste</th><th>Activa</th><th>Acciones</th></tr></thead><tbody>${rules.length ? rules.map(r => `<tr data-rate="${esc(r.id)}">
+            <td><strong>${esc(r.name)}</strong></td>
+            <td>${mdLabel(r.from)} → ${mdLabel(r.to)}<span class="cell-subtext">cada año</span></td>
+            <td>${r.days === 'weekend' ? 'Viernes y sábado' : 'Todas'}</td>
+            <td>${r.types && r.types.length ? r.types.map(t => esc(t)).join(', ') : 'Todas'}</td>
+            <td><span class="rate-pct ${r.pct > 0 ? 'up' : 'down'}">${ruleText(r)}</span></td>
+            <td><button type="button" class="rate-toggle" data-rate-act="toggle" aria-pressed="${r.active !== false}" aria-label="Activar o desactivar ${esc(r.name)}"><span></span></button></td>
+            <td><div class="action-buttons"><button class="btn-icon" data-rate-act="edit" aria-label="Editar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg></button><button class="btn-icon delete" data-rate-act="delete" aria-label="Eliminar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button></div></td>
+        </tr>`).join('') : `<tr><td colspan="7" class="table-empty">No hay temporadas: se cobra el precio base.</td></tr>`}</tbody></table>`;
+        // Vista previa: precio de cada tipo en los próximos 14 días.
+        const days = Array.from({ length: 14 }, (_, i) => iso(i));
+        const head = days.map(d => { const dt = new Date(`${d}T12:00:00`); return `<th>${['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'][dt.getDay()]}<span>${dt.getDate()}</span></th>`; }).join('');
+        const rows = types.map(t => {
+            const room = roomsData.filter(x => x.type === t).sort((a, b) => a.price - b.price)[0];
+            return `<tr><th>${esc(t)}<span>base ${money(room.price)}</span></th>${days.map(d => { const n = HOTELS.nightRate(HOTEL, room, d, rules); return `<td class="${n.pct > 0 ? 'up' : n.pct < 0 ? 'down' : ''}" title="${esc(n.rules.join(', ') || 'Precio base')}">${Math.round(n.price)}</td>`; }).join('')}</tr>`;
+        }).join('');
+        $('rate-preview').innerHTML = `<h4>Precio por noche, próximos 14 días</h4><div class="table-responsive"><table class="rate-grid"><thead><tr><th>Tipo</th>${head}</tr></thead><tbody>${rows}</tbody></table></div><p class="field-hint">En naranja, noches más caras; en verde, más baratas. Pasá el mouse para ver qué temporada aplica.</p>`;
+    }
+    function saveRatesAndLog(rules, action, rule, detail = '') {
+        HOTELS.saveRules(HOTEL_ID, rules);
+        logEvent('Tarifas', action, `Temporada ${rule.name}`, detail);
+        render();
+    }
+    $('rates-list').addEventListener('click', async e => {
+        const b = e.target.closest('[data-rate-act]');
+        if (!b) return;
+        const rules = HOTELS.rulesOf(HOTEL), rule = rules.find(x => x.id === b.closest('tr').dataset.rate);
+        if (!rule) return;
+        const act = b.dataset.rateAct;
+        if (act === 'toggle') {
+            rule.active = rule.active === false;
+            saveRatesAndLog(rules, 'Edición', rule, rule.active ? 'Activada' : 'Desactivada');
+            showToast(`${rule.name}: ${rule.active ? 'activada' : 'desactivada'}`, 'info');
+        } else if (act === 'edit') openRate(rule);
+        else if (act === 'delete') {
+            if (!await confirmAction(`Se borra la temporada ${rule.name}. Las reservas ya hechas no cambian de precio.`, { title: '¿Eliminar temporada?', okText: 'Eliminar' })) return;
+            saveRatesAndLog(rules.filter(x => x !== rule), 'Baja', rule);
+            showToast('Temporada eliminada');
+        }
+    });
+    $('btn-add-rate').addEventListener('click', () => openRate(null));
+    function openRate(rule) {
+        const v = rule || { name: '', from: iso(0).slice(5), to: iso(7).slice(5), pct: 20, days: 'all', types: [], active: true };
+        const year = iso(0).slice(0, 4), types = [...new Set(roomsData.map(x => x.type))];
+        editingRate = rule ? rule.id : null;
+        modalMode = 'rate';
+        fields.innerHTML = input('input-rate-name', 'Nombre de la temporada', 'text', v.name, 'maxlength="40" placeholder="Temporada alta, feria, festival…"') +
+            row(input('input-rate-from', 'Desde', 'date', `${year}-${v.from}`), input('input-rate-to', 'Hasta', 'date', `${year}-${v.to}`)) +
+            row(input('input-rate-pct', 'Ajuste (%)', 'number', v.pct, 'min="-90" max="300" step="1" inputmode="numeric"'),
+                select('input-rate-days', 'Noches', [['all', 'Todas las noches'], ['weekend', 'Solo viernes y sábado']], v.days)) +
+            `<fieldset class="rate-types"><legend>Aplica a</legend>${types.map(t => `<label><input type="checkbox" value="${esc(t)}"${!v.types.length || v.types.includes(t) ? ' checked' : ''}> ${esc(t)}</label>`).join('')}</fieldset>` +
+            '<p class="field-hint">Se repite cada año (solo cuentan el día y el mes). Usá un número negativo para bajar el precio, por ejemplo −15. Las reservas ya hechas mantienen su precio.</p>';
+        showModal(rule ? 'Editar temporada' : 'Nueva temporada', false);
+        btnSubmit.textContent = rule ? 'Guardar temporada' : 'Añadir temporada';
+        $('input-rate-name').focus();
+    }
+    function saveRate() {
+        const name = $('input-rate-name').value.trim(), from = $('input-rate-from').value, to = $('input-rate-to').value, pct = Math.round(parseFloat($('input-rate-pct').value));
+        const checked = [...fields.querySelectorAll('.rate-types input:checked')].map(x => x.value), all = fields.querySelectorAll('.rate-types input').length;
+        const errors = {};
+        if (name.length < 3) errors['input-rate-name'] = 'Ingrese el nombre de la temporada.';
+        if (!from) errors['input-rate-from'] = 'Ingrese la fecha de inicio.';
+        if (!to) errors['input-rate-to'] = 'Ingrese la fecha de fin.';
+        if (!Number.isFinite(pct) || pct === 0 || pct <= -90 || pct > 300) errors['input-rate-pct'] = 'Use un porcentaje entre −89 y 300 (distinto de 0).';
+        if (!checked.length) errors['input-rate-name'] = errors['input-rate-name'] || 'Marque al menos un tipo de habitación.';
+        showErrors(errors);
+        if (Object.keys(errors).length) return;
+        const rules = HOTELS.rulesOf(HOTEL);
+        const data = { name, from: from.slice(5), to: to.slice(5), pct, days: $('input-rate-days').value, types: checked.length === all ? [] : checked };
+        let rule = rules.find(x => x.id === editingRate);
+        if (rule) Object.assign(rule, data);
+        else rules.push(rule = { id: `t-${Date.now().toString(36)}`, active: true, ...data });
+        saveRatesAndLog(rules, editingRate ? 'Edición' : 'Alta', rule, `${mdLabel(rule.from)} → ${mdLabel(rule.to)} · ${ruleText(rule)}${rule.days === 'weekend' ? ' · viernes y sábado' : ''}`);
+        modalMode = null; editingRate = null; btnSubmit.textContent = 'Guardar Cambios';
+        closeModal();
+        showToast(`Temporada ${rule.name} guardada. El booking ya la cobra.`);
+    }
+    // Si otra pestaña cambia las tarifas, se redibujan.
+    window.addEventListener('storage', e => { if (HOTEL && e.key === HOTELS.KEY_RATES && currentSection === 'Habitaciones') renderRates(); });
 
     // ============================================================
     // CHECK-IN, CHECK-OUT Y PAGOS
@@ -939,10 +1031,22 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         fields.innerHTML = forms[kind()]();
         recordIdInput.value = r?.id || '';
-        $('input-room')?.addEventListener('change', e => {
-            const room = roomsData.find(x => x.id === e.target.value);
-            if (room) $('input-price').value = room.price;
-        });
+        // Precio sugerido con las tarifas por temporada (las mismas que cobra el booking).
+        if (kind() === 'Reservaciones') {
+            $('input-price').closest('.form-group').insertAdjacentHTML('beforeend', '<span class="field-hint" id="rate-hint"></span>');
+            const suggest = (apply) => {
+                const room = roomsData.find(x => x.id === $('input-room').value), ci = $('input-checkin').value, co = $('input-checkout').value;
+                if (!room) return;
+                if (!HOTEL || !ci || !co || co <= ci) { if (apply) $('input-price').value = room.price; $('rate-hint').textContent = ''; return; }
+                const q = HOTELS.stayQuote(HOTEL, room, ci, co);
+                if (apply) $('input-price').value = q.avg;
+                $('rate-hint').textContent = q.adjusted
+                    ? `Con temporada: ${HOTELS.groupNights(q).map(g => `${g.count} × ${money(g.price)}${g.rules.length ? ` (${g.rules.join(', ')})` : ''}`).join(' + ')} = ${money(q.total)}`
+                    : `Precio base: ${money(room.price)} por noche`;
+            };
+            ['input-room', 'input-checkin', 'input-checkout'].forEach(id => $(id).addEventListener('change', () => suggest(true)));
+            suggest(!r?.id);
+        }
         showModal(r?.id ? 'Editar Registro' : kind() === 'Reservaciones' ? 'Nueva Reservación' : 'Añadir Registro', false);
         fields.querySelector('input, select')?.focus();
     }
@@ -1017,6 +1121,7 @@ document.addEventListener('DOMContentLoaded', () => {
         e.preventDefault();
         if (btnSubmit.hidden) return;
         if (modalMode === 'payment') return savePayment();
+        if (modalMode === 'rate') return saveRate();
         const id = recordIdInput.value;
         const [data, errors] = readForm(id);
         showErrors(errors);
