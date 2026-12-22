@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="icon" type="image/png" href="img/favicon.png">
-    <link rel="stylesheet" href="dashboardstyle.css?v=14">
+    <link rel="stylesheet" href="dashboardstyle.css?v=16">
     <script>
         // Sin sesión de demo se vuelve al login. Es solo una muestra: no protege datos reales.
         (function () {
@@ -496,6 +496,41 @@
                 </div>
             </section>
 
+            <!-- Tendencias (solo administración) -->
+            <section class="data-box trends-box" id="trends-section" style="display: none;" aria-labelledby="trends-title">
+                <div class="accounts-head">
+                    <div>
+                        <h3 id="trends-title">Tendencias</h3>
+                        <p class="gantt-range" id="trends-range"></p>
+                    </div>
+                    <div class="seg" id="trend-days" role="group" aria-label="Período">
+                        <button type="button" data-days="7">7 días</button>
+                        <button type="button" data-days="30" aria-pressed="true">30 días</button>
+                        <button type="button" data-days="90">90 días</button>
+                    </div>
+                </div>
+                <div class="trend-kpis" id="trend-kpis"></div>
+                <div class="trend-grid">
+                    <div class="trend-main">
+                        <div class="trend-main-head">
+                            <div class="seg" id="trend-metric" role="group" aria-label="Qué mostrar en el gráfico">
+                                <button type="button" data-metric="occ" aria-pressed="true">Ocupación</button>
+                                <button type="button" data-metric="revenue">Ingresos</button>
+                                <button type="button" data-metric="adr">Tarifa promedio</button>
+                            </div>
+                            <div class="trend-legend" id="trend-legend"></div>
+                        </div>
+                        <div class="trend-chart" id="trend-chart"></div>
+                    </div>
+                    <div class="trend-channels" id="trend-channels"></div>
+                </div>
+                <details class="trend-table">
+                    <summary>Ver los datos en tabla</summary>
+                    <div class="table-responsive" id="trend-table"></div>
+                </details>
+                <p class="field-hint">Los meses antes de la demo son estadías de ejemplo generadas para mostrar las tendencias; se suman a las reservas del panel.</p>
+            </section>
+
             <!-- Tarifas por temporada (solo en Habitaciones) -->
             <section class="data-box rates-box" id="rates-section" style="display: none;" aria-labelledby="rates-title">
                 <div class="accounts-head">
@@ -561,9 +596,9 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="i18n.js?v=3"></script>
     <script src="../Booking-Roomdesk/i18n-hoteles.js?v=2"></script>
-    <script src="i18n-demo.js?v=13"></script>
+    <script src="i18n-demo.js?v=14"></script>
     <script src="../Booking-Roomdesk/hoteles.js?v=9"></script>
-    <script src="script-demo.js?v=22"></script>
+    <script src="script-demo.js?v=25"></script>
 
     <script>
         // ============================================================

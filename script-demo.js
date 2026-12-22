@@ -542,6 +542,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         $('gantt-section').style.display = isDashboard ? 'flex' : 'none';
         if (isDashboard) renderGantt();
+        const showTrends = isDashboard && can('reports');
+        $('trends-section').style.display = showTrends ? 'flex' : 'none';
+        if (showTrends) renderTrends();
 
         if (isHk) return;
         if (isReports) {
@@ -619,6 +622,151 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
     $('btn-add-channel').addEventListener('click', () => openModal());
+
+    // ---- Tendencias: ocupación, ingresos, tarifa promedio (ADR), RevPAR y canales ----
+    // Los meses anteriores a la demo son estadías de ejemplo generadas (siempre iguales para cada hotel).
+    // Se suman a las reservas reales del panel; no aparecen en las tablas.
+    const ARCHIVE_DAYS = 185;
+    function seeded(str) {
+        let h = 2166136261;
+        for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+        return () => { h += 0x6D2B79F5; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    }
+    let archive = null;
+    function buildArchive() {
+        const rnd = seeded(HOTEL_ID), out = [];
+        const chans = [['RoomBooking', 0.4], ['Booking.com', 0.37], ['Airbnb', 0.23]];
+        const pickChan = () => { let x = rnd(); for (const [c, w] of chans) { if ((x -= w) < 0) return c; } return chans[0][0]; };
+        const weekend = n => [5, 6].includes(new Date(`${iso(n)}T12:00:00`).getDay());
+        roomsData.forEach(room => {
+            const real = reservationsData.filter(r => r.roomId === room.id && r.status !== 'cancelled');
+            const last = room.status === 'Mantenimiento' ? -14 : 0; // la que hoy está en mantenimiento dejó de venderse hace dos semanas
+            let d = -ARCHIVE_DAYS;
+            while (d < last) {
+                const pct = HOTEL ? HOTELS.nightRate(HOTEL, room, iso(d)).pct : 0;
+                const chance = 0.42 + (weekend(d) ? 0.18 : 0) + (pct > 0 && !weekend(d) ? 0.2 : pct < 0 ? -0.15 : 0);
+                if (rnd() > chance) { d++; continue; }
+                const len = 1 + Math.floor(rnd() * rnd() * 5);
+                const ci = iso(d), co = iso(Math.min(d + len, last));
+                if (co <= ci) break;
+                const clash = real.find(r => r.checkin < co && ci < r.checkout);
+                if (clash) { d = Math.max(d + 1, daysBetween(iso(0), clash.checkout)); continue; }
+                const price = HOTEL ? HOTELS.stayQuote(HOTEL, room, ci, co).avg : room.price;
+                out.push({ roomId: room.id, checkin: ci, checkout: co, price, units: room.type === 'Dorm' ? 1 + Math.floor(rnd() * 4) : 1, channel: pickChan(), extras: rnd() < 0.35 ? Math.round(40 + rnd() * 260) : 0 });
+                d = daysBetween(iso(0), co);
+            }
+        });
+        return out;
+    }
+    // Una fila por noche: habitaciones disponibles, ocupadas e ingresos.
+    function nightly(fromN, toN) {
+        archive = archive || buildArchive();
+        const stays = [...archive, ...reservationsData.filter(r => r.status === 'confirmed').map(r => ({ roomId: r.roomId, checkin: r.checkin, checkout: r.checkout, price: r.price, units: 1, channel: r.channel, extras: 0 }))];
+        const extrasByDay = {};
+        archive.forEach(st => { if (st.extras) extrasByDay[addDays(st.checkout, -1)] = (extrasByDay[addDays(st.checkout, -1)] || 0) + st.extras; });
+        billingData.forEach(b => { extrasByDay[b.date] = (extrasByDay[b.date] || 0) + b.amount; });
+        const rows = [];
+        for (let n = fromN; n <= toN; n++) {
+            const day = iso(n);
+            const avail = roomsData.filter(r => (r.status !== 'Mantenimiento' || n < -14) && !blockOn(r, day, addDays(day, 1))).length;
+            const here = stays.filter(st => st.checkin <= day && day < st.checkout);
+            const rooms = new Set(here.map(st => st.roomId));
+            const byChannel = {};
+            here.forEach(st => { const c = byChannel[st.channel] || (byChannel[st.channel] = { nights: 0, revenue: 0 }); c.nights++; c.revenue += st.price * st.units; });
+            rows.push({ day, avail, occ: Math.min(rooms.size, avail), roomRev: sum(here, st => st.price * st.units), extras: extrasByDay[day] || 0, byChannel });
+        }
+        return rows;
+    }
+    function periodStats(rows) {
+        const avail = sum(rows, r => r.avail), occ = sum(rows, r => r.occ), roomRev = sum(rows, r => r.roomRev), extras = sum(rows, r => r.extras);
+        return { occPct: avail ? occ * 100 / avail : 0, adr: occ ? roomRev / occ : 0, revpar: avail ? roomRev / avail : 0, revenue: roomRev + extras, roomNights: occ };
+    }
+    let trendDays = 30, trendMetric = 'occ';
+    const qShort = n => `Q${Math.round(n).toLocaleString('es-GT')}`;
+    const TREND_METRICS = {
+        occ: { label: 'Ocupación', value: r => r.avail ? r.occ * 100 / r.avail : 0, fmt: n => `${Math.round(n)}%`, axis: n => `${Math.round(n)}%`, max: () => 100 },
+        revenue: { label: 'Ingresos', value: r => r.roomRev + r.extras, fmt: qShort, axis: qShort },
+        adr: { label: 'Tarifa promedio', value: r => r.occ ? r.roomRev / r.occ : null, fmt: qShort, axis: qShort },
+    };
+    // Compara con el período anterior: puntos para la ocupación, porcentaje para lo demás.
+    function deltaHtml(now, before, points) {
+        if (!before && !now) return '<span class="trend-delta flat">Sin cambios</span>';
+        const diff = points ? now - before : before ? (now - before) * 100 / before : 100;
+        const r = Math.round(diff);
+        if (r === 0) return '<span class="trend-delta flat">= igual que antes</span>';
+        const up = r > 0;
+        return `<span class="trend-delta ${up ? 'up' : 'down'}"><span aria-hidden="true">${up ? '▲' : '▼'}</span> ${up ? '+' : '−'}${Math.abs(r)}${points ? ' pts' : '%'}</span>`;
+    }
+    function renderTrends() {
+        const cur = nightly(-trendDays, -1), prev = nightly(-trendDays * 2, -trendDays - 1);
+        const a = periodStats(cur), b = periodStats(prev);
+        $('trends-range').textContent = `Del ${fmtDate(cur[0].day)} al ${fmtDate(cur[cur.length - 1].day)}, comparado con los ${trendDays} días anteriores.`;
+        document.querySelectorAll('#trend-days [data-days]').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.days === trendDays)));
+        document.querySelectorAll('#trend-metric [data-metric]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.metric === trendMetric)));
+        const kpi = (label, value, delta, hint) => `<div class="trend-kpi"><span class="trend-kpi-label">${label}</span><strong>${value}</strong>${delta}<small>${hint}</small></div>`;
+        $('trend-kpis').innerHTML =
+            kpi('Ocupación promedio', `${Math.round(a.occPct)}%`, deltaHtml(a.occPct, b.occPct, true), `${a.roomNights} noches vendidas`) +
+            kpi('Tarifa promedio (ADR)', qShort(a.adr), deltaHtml(a.adr, b.adr), 'por noche vendida') +
+            kpi('RevPAR', qShort(a.revpar), deltaHtml(a.revpar, b.revpar), 'ingreso por habitación disponible') +
+            kpi('Ingresos', qShort(a.revenue), deltaHtml(a.revenue, b.revenue), 'hospedaje + consumos');
+        drawTrendChart(cur, prev);
+        // Canales: noches e ingresos del período.
+        const ch = {};
+        cur.forEach(r => Object.entries(r.byChannel).forEach(([k, v]) => { const c = ch[k] || (ch[k] = { nights: 0, revenue: 0 }); c.nights += v.nights; c.revenue += v.revenue; }));
+        const list = Object.entries(ch).sort((x, y) => y[1].revenue - x[1].revenue);
+        const total = sum(list, ([, v]) => v.revenue) || 1;
+        const direct = ch.RoomBooking ? Math.round(ch.RoomBooking.revenue * 100 / total) : 0;
+        $('trend-channels').innerHTML = `<h4>Ventas por canal</h4>${list.map(([k, v]) => {
+            const pct = Math.round(v.revenue * 100 / total);
+            return `<div class="ch-row" title="${esc(k)}: ${qShort(v.revenue)} · ${v.nights} noches · ${pct}%"><div class="ch-top"><strong>${esc(k)}</strong><span>${qShort(v.revenue)} · ${pct}%</span></div><div class="ch-track"><i style="width:${Math.max(2, pct)}%"></i></div><small>${v.nights} noches</small></div>`;
+        }).join('') || '<p class="hk-empty">Sin ventas en el período.</p>'}<p class="ch-note">Ventas directas (RoomBooking): <strong>${direct}%</strong><span>Esas no pagan comisión a Booking.com ni a Airbnb.</span></p>`;
+        // Tabla con los mismos datos (para leer sin el gráfico).
+        $('trend-table').innerHTML = `<table class="crud-table"><thead><tr><th>Noche</th><th>Ocupación</th><th>Ocupadas</th><th>Tarifa promedio</th><th>Ingresos</th></tr></thead><tbody>${[...cur].reverse().map(r =>
+            `<tr><td>${fmtDate(r.day)}</td><td>${Math.round(TREND_METRICS.occ.value(r))}%</td><td>${r.occ} de ${r.avail}</td><td>${r.occ ? qShort(r.roomRev / r.occ) : '—'}</td><td>${qShort(r.roomRev + r.extras)}</td></tr>`).join('')}</tbody></table>`;
+    }
+    function niceMax(v) {
+        if (v <= 0) return 1;
+        const p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p;
+        return (n <= 1 ? 1 : n <= 1.5 ? 1.5 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 3 ? 3 : n <= 4 ? 4 : n <= 5 ? 5 : n <= 6 ? 6 : n <= 8 ? 8 : 10) * p;
+    }
+    function drawTrendChart(cur, prev) {
+        const m = TREND_METRICS[trendMetric], box = $('trend-chart');
+        const W = Math.max(280, box.clientWidth || 600), H = 240, L = 52, R = 12, T = 12, B = 28;
+        const vals = cur.map(m.value), pvals = prev.map(m.value);
+        const max = m.max ? m.max() : niceMax(Math.max(...vals.filter(v => v != null), ...pvals.filter(v => v != null), 1) * 1.05);
+        const n = cur.length, x = i => L + (n === 1 ? 0 : i * (W - L - R) / (n - 1)), y = v => T + (H - T - B) * (1 - v / max);
+        const path = list => list.map((v, i) => v == null ? null : `${x(i).toFixed(1)},${y(v).toFixed(1)}`).reduce((acc, p) => { if (!p) { acc.gap = true; return acc; } acc.d += `${acc.d && !acc.gap ? 'L' : 'M'}${p}`; acc.gap = false; return acc; }, { d: '', gap: true }).d;
+        const grid = [0, 0.25, 0.5, 0.75, 1].map(f => `<line class="tc-grid" x1="${L}" x2="${W - R}" y1="${y(max * f)}" y2="${y(max * f)}"/><text class="tc-axis" x="${L - 8}" y="${y(max * f) + 4}" text-anchor="end">${m.axis(max * f)}</text>`).join('');
+        // Una fecha cada ~56 px como mínimo, para que no se encimen en pantallas chicas.
+        const step = Math.max(1, Math.ceil(n / Math.max(2, Math.floor((W - L - R) / 56))));
+        const xl = cur.map((r, i) => i === n - 1 || (i % step === 0 && n - 1 - i >= step * 0.8) ? `<text class="tc-axis" x="${x(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}">${fmtDate(r.day).slice(0, 5)}</text>` : '').join('');
+        const curPath = path(vals);
+        const firstI = vals.findIndex(v => v != null), lastI = vals.length - 1 - [...vals].reverse().findIndex(v => v != null);
+        const area = firstI >= 0 && !vals.slice(firstI, lastI + 1).includes(null) ? `<path class="tc-area" d="${curPath}L${x(lastI)},${y(0)}L${x(firstI)},${y(0)}Z"/>` : '';
+        box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(m.label)} por noche, últimos ${n} días comparados con los ${n} anteriores">
+            ${grid}${xl}${area}<path class="tc-prev" d="${path(pvals)}"/><path class="tc-line" d="${curPath}"/>
+            <line class="tc-cross" id="tc-cross" y1="${T}" y2="${H - B}" x1="0" x2="0" visibility="hidden"/><circle class="tc-dot" id="tc-dot" r="4.5" visibility="hidden"/>
+            <rect class="tc-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/></svg><div class="tc-tip" id="tc-tip" hidden></div>`;
+        const svg = box.querySelector('svg'), tip = $('tc-tip'), cross = $('tc-cross'), dot = $('tc-dot');
+        const show = e => {
+            const rect = svg.getBoundingClientRect(), px = (e.clientX - rect.left) * W / rect.width;
+            const i = Math.max(0, Math.min(n - 1, Math.round((px - L) / ((W - L - R) / Math.max(1, n - 1)))));
+            const v = vals[i], pv = pvals[i];
+            cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('visibility', 'visible');
+            if (v != null) { dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(v)); dot.setAttribute('visibility', 'visible'); } else dot.setAttribute('visibility', 'hidden');
+            tip.innerHTML = `<strong>${fmtDate(cur[i].day)}</strong><span><i class="tc-key cur"></i>${m.label}: ${v == null ? '—' : m.fmt(v)}</span><span><i class="tc-key prev"></i>${fmtDate(prev[i].day)}: ${pv == null ? '—' : m.fmt(pv)}</span><small>${cur[i].occ} de ${cur[i].avail} habitaciones ocupadas</small>`;
+            tip.hidden = false;
+            const left = x(i) * rect.width / W;
+            tip.style.left = `${Math.min(Math.max(left, 80), rect.width - 80)}px`;
+        };
+        svg.addEventListener('mousemove', show);
+        svg.addEventListener('mouseleave', () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); });
+        $('trend-legend').innerHTML = `<span><i class="tc-key cur"></i>Últimos ${n} días</span><span><i class="tc-key prev"></i>${n} días anteriores</span>`;
+    }
+    $('trend-days').addEventListener('click', e => { const b = e.target.closest('[data-days]'); if (!b) return; trendDays = +b.dataset.days; renderTrends(); });
+    $('trend-metric').addEventListener('click', e => { const b = e.target.closest('[data-metric]'); if (!b) return; trendMetric = b.dataset.metric; renderTrends(); });
+    let trendResize;
+    window.addEventListener('resize', () => { clearTimeout(trendResize); trendResize = setTimeout(() => { if (currentSection === 'Dashboard' && can('reports')) renderTrends(); }, 150); });
 
     // ---- Calendario Gantt: una fila por habitación, una barra por estadía ----
     const GANTT_DAYS = 14;
