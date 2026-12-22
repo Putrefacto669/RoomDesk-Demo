@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="icon" type="image/png" href="img/favicon.png">
-    <link rel="stylesheet" href="dashboardstyle.css?v=16">
+    <link rel="stylesheet" href="dashboardstyle.css?v=19">
     <script>
         // Sin sesión de demo se vuelve al login. Es solo una muestra: no protege datos reales.
         (function () {
@@ -496,6 +496,17 @@
                 </div>
             </section>
 
+            <!-- Mensajes sugeridos del día (recepción y administración) -->
+            <section class="data-box msg-box" id="msg-section" style="display: none;" aria-labelledby="msg-title">
+                <div class="accounts-head">
+                    <div>
+                        <h3 id="msg-title">Mensajes para hoy <span class="msg-count" id="msg-count"></span></h3>
+                        <p class="gantt-range">Recordatorios, cobros, confirmaciones y agradecimientos que faltan mandar.</p>
+                    </div>
+                </div>
+                <ul class="msg-list" id="msg-list"></ul>
+            </section>
+
             <!-- Tendencias (solo administración) -->
             <section class="data-box trends-box" id="trends-section" style="display: none;" aria-labelledby="trends-title">
                 <div class="accounts-head">
@@ -596,9 +607,9 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="i18n.js?v=3"></script>
     <script src="../Booking-Roomdesk/i18n-hoteles.js?v=2"></script>
-    <script src="i18n-demo.js?v=14"></script>
+    <script src="i18n-demo.js?v=15"></script>
     <script src="../Booking-Roomdesk/hoteles.js?v=9"></script>
-    <script src="script-demo.js?v=25"></script>
+    <script src="script-demo.js?v=27"></script>
 
     <script>
         // ============================================================

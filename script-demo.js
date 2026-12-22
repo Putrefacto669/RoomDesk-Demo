@@ -106,6 +106,58 @@ document.addEventListener('DOMContentLoaded', () => {
         { id: 'g6', name: 'Paola Hernández', email: 'paola.hernandez@example.com', country: 'US', phone: '305 555 0199', docType: 'Pasaporte', doc: '567812349' },
     ];
 
+    // ---- CRM: visitas anteriores de ejemplo, preferencias y notas ----
+    // Las visitas anteriores son de ejemplo (antes de la demo) y solo se ven en la ficha del huésped.
+    const PREF_SAMPLES = ['Planta baja', 'Cama extra', 'Desayuno temprano', 'Sin gluten', 'Llega tarde', 'Almohada extra', 'Habitación tranquila', 'Vegetariano'];
+    const NOTE_SAMPLES = ['Viene por trabajo: pide factura a nombre de la empresa.', 'Celebró su aniversario la última vez; le gustó la decoración.', 'Pregunta siempre por tours al amanecer.', 'Viaja con una mascota pequeña.', ''];
+    function seedCrm(g, i) {
+        if (g.crmSeeded) return;
+        let h = 0; for (const c of `${HOTEL_ID}:${g.id}`) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+        const rnd = () => (h = (Math.imul(h ^ (h >>> 15), 2246822507) + 0x9E3779B9) >>> 0) / 4294967296;
+        const count = rnd() < 0.55 ? 1 + Math.floor(rnd() * 3) : 0;
+        const types = [...new Set(roomsData.map(r => r.type))];
+        let day = -40 - Math.floor(rnd() * 60);
+        g.visits = Array.from({ length: count }, () => {
+            const n = 1 + Math.floor(rnd() * 4), type = types[Math.floor(rnd() * types.length)];
+            const room = roomsData.find(r => r.type === type), price = room ? room.price : 250;
+            const v = { checkin: iso(day - n), checkout: iso(day), type, channel: ['RoomBooking', 'Booking.com', 'Airbnb'][Math.floor(rnd() * 3)], total: Math.round(price * n * (1 + rnd() * 0.25)) };
+            day -= n + 30 + Math.floor(rnd() * 120);
+            return v;
+        }).reverse();
+        g.prefs = g.prefs || (count ? PREF_SAMPLES.filter(() => rnd() < 0.22).slice(0, 3) : []);
+        g.notes = g.notes ?? (count ? NOTE_SAMPLES[Math.floor(rnd() * NOTE_SAMPLES.length)] : '');
+        g.crmSeeded = true;
+    }
+    const normMail = s => String(s || '').trim().toLowerCase();
+    const normDoc = s => String(s || '').replace(/[\s-]/g, '').toUpperCase();
+    // Busca un huésped ya registrado por correo o documento.
+    function findGuest(email, doc, exceptId) {
+        const m = normMail(email), d = normDoc(doc);
+        return guestsData.find(g => g.id !== exceptId && ((m && normMail(g.email) === m) || (d.length >= 4 && normDoc(g.doc) === d))) || null;
+    }
+
+    // Resumen del huésped: estadías (anteriores + las del panel), noches, gasto, última visita y canal preferido.
+    function guestStats(g) {
+        const visits = g.visits || [];
+        const real = reservationsData.filter(r => r.guestId === g.id);
+        const live = real.filter(r => r.status !== 'cancelled');
+        const done = live.filter(r => r.checkedOut || r.checkout < iso(0));
+        const stays = visits.length + live.length;
+        const nightsN = sum(visits, v => daysBetween(v.checkin, v.checkout)) + sum(live, r => nights(r));
+        const spent = sum(visits, v => v.total) + sum(real, r => Math.max(0, paidOf(r)));
+        const lastDone = [...visits.map(v => v.checkout), ...done.map(r => r.checkout)].sort().pop() || '';
+        const next = live.filter(r => r.checkin >= iso(0) && !r.checkedIn).sort((a, b) => a.checkin.localeCompare(b.checkin))[0] || null;
+        const chans = {};
+        [...visits, ...live].forEach(x => { chans[x.channel] = (chans[x.channel] || 0) + 1; });
+        const fav = Object.entries(chans).sort((a, b) => b[1] - a[1])[0];
+        const tags = [];
+        if (stays >= 3) tags.push(['frequent', 'Frecuente']); else if (stays === 2) tags.push(['returning', 'Volvió']);
+        if (spent >= 5000) tags.push(['vip', 'VIP']);
+        if (real.some(r => r.status === 'cancelled')) tags.push(['cancelled', `${real.filter(r => r.status === 'cancelled').length} cancelada${real.filter(r => r.status === 'cancelled').length === 1 ? '' : 's'}`]);
+        return { stays, nights: nightsN, spent, last: lastDone, next, fav: fav ? fav[0] : '', tags, visits, real };
+    }
+    const guestTags = g => guestStats(g).tags.map(([c, l]) => `<span class="guest-tag ${c}">${esc(l)}</span>`).join('');
+
     // Huésped y habitación van por id: así cualquier edición se refleja en todos lados.
     let reservationsData = HOTEL
         ? HOTEL.reservations.map(([id, guestId, roomId, price, a, b, channel, status]) => ({ id, guestId, roomId, price, checkin: iso(a), checkout: iso(b), channel, status }))
@@ -126,6 +178,8 @@ document.addEventListener('DOMContentLoaded', () => {
         { id: 'c3', resId: 'res3', roomId: 'r7', item: 'Tour Volcán Pacaya', category: 'Actividades', amount: 320, date: iso(-1) },
         { id: 'c4', resId: 'res4', roomId: 'r10', item: 'Lavandería', category: 'Servicios', amount: 60, date: iso(0) },
     ];
+
+    guestsData.forEach(seedCrm);
 
     let channelsData = [
         { id: 'ch1', name: 'RoomBooking', active: true },
@@ -320,8 +374,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // HISTORIAL DE MOVIMIENTOS
     // ============================================================
     const LOG_TYPE = { Reservaciones: 'Reservaciones', Huéspedes: 'Huéspedes', Habitaciones: 'Habitaciones', Consumo: 'Consumo', 'Config. Canal': 'Canales' };
-    const LOG_TYPES = ['Huéspedes', 'Reservaciones', 'Pagos', 'Habitaciones', 'Limpieza', 'Tarifas', 'Consumo', 'Canales', 'Usuarios'];
-    const ACTION_BADGE = { Alta: 'arrival', Edición: 'channel', Baja: 'departure', Voucher: 'pending', Ingreso: 'arrival', Salida: 'departure', 'Check-in': 'arrival', 'Check-out': 'departure', Pago: 'inhouse', Reembolso: 'departure', Cancelación: 'departure', Cierre: 'channel', Sucia: 'departure', Limpieza: 'pending', Limpia: 'arrival', Inspección: 'inhouse', Bloqueo: 'pending', Desbloqueo: 'arrival' };
+    const LOG_TYPES = ['Huéspedes', 'Reservaciones', 'Pagos', 'Mensajes', 'Habitaciones', 'Limpieza', 'Tarifas', 'Consumo', 'Canales', 'Usuarios'];
+    const ACTION_BADGE = { Alta: 'arrival', Edición: 'channel', Baja: 'departure', Voucher: 'pending', Ingreso: 'arrival', Salida: 'departure', 'Check-in': 'arrival', 'Check-out': 'departure', Pago: 'inhouse', Reembolso: 'departure', Cancelación: 'departure', Cierre: 'channel', Sucia: 'departure', Limpieza: 'pending', Limpia: 'arrival', Inspección: 'inhouse', Bloqueo: 'pending', Desbloqueo: 'arrival', Mensaje: 'channel' };
     const roomStateName = s => s === 'Mantenimiento' ? 'En mantenimiento' : 'Disponible';
     const docOf = g => g.doc ? `${g.docType || 'Documento'} · ${g.doc}` : '—';
     const roomInfo = r => (HOTEL ? HOTELS.typeOf(HOTEL, r.type) : { name: r.type, cap: '', beds: '', size: '', perks: [], blurb: '' });
@@ -337,7 +391,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Campos que se comparan al editar, para anotar qué cambió.
     const DIFF = {
         Reservaciones: [['Huésped', r => guestOf(r).name], ['Habitación', roomNumber], ['Entrada', r => fmtDate(r.checkin)], ['Salida', r => fmtDate(r.checkout)], ['Tarifa', r => money(r.price)], ['Canal', r => r.channel], ['Estado', r => statusNames[r.status]]],
-        Huéspedes: [['Nombre', g => g.name], ['Documento', docOf], ['Correo', g => g.email], ['Teléfono', g => phoneOf(g) || '—']],
+        Huéspedes: [['Nombre', g => g.name], ['Documento', docOf], ['Correo', g => g.email], ['Teléfono', g => phoneOf(g) || '—'], ['Preferencias', g => (g.prefs || []).join(', ') || '—'], ['Notas', g => g.notes || '—']],
         Habitaciones: [['Número', r => r.number], ['Tipo', r => r.type], ['Tarifa', r => money(r.price)], ['Estado de la habitación', r => roomStateName(r.status)], ['Limpieza de la habitación', cleanLabel]],
         Consumo: [['Estadía', b => `Hab. ${roomNumber(b)} (${consumerOf(b)})`], ['Concepto', b => b.item], ['Categoría', b => b.category], ['Monto', b => money(b.amount)], ['Fecha', b => fmtDate(b.date)]],
         'Config. Canal': [['Nombre', c => c.name], ['Estado', c => c.active ? 'Activo' : 'Inactivo']],
@@ -381,11 +435,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const webPay = b => b.paid ? 'pagada en línea (prueba)' : 'paga al llegar';
     function addWeb(b) {
         if (!roomsData.some(r => r.id === b.roomId) || reservationsData.some(r => r.webCode === b.code)) return null;
-        const gid = 'gw-' + b.code, g = b.guest || {};
-        guestsData.push({ id: gid, name: g.name || 'Huésped web', gender: g.gender || '', email: g.email || '', country: g.country || 'GT', phone: g.phone || '', docType: g.docType, doc: g.doc || '' });
+        const g = b.guest || {};
+        // Si ya lo conocemos (mismo correo o documento), la reserva va a su ficha.
+        const known = findGuest(g.email, g.doc);
+        const gid = known ? known.id : 'gw-' + b.code;
+        if (!known) guestsData.push({ id: gid, name: g.name || 'Huésped web', gender: g.gender || '', email: g.email || '', country: g.country || 'GT', phone: g.phone || '', docType: g.docType, doc: g.doc || '' });
         const n = Math.max(1, daysBetween(b.checkin, b.checkout));
         // En dormitorios el precio de la noche incluye todas las camas reservadas.
-        const r = { id: 'web-' + b.code, webCode: b.code, guestId: gid, roomId: b.roomId, price: Math.round(b.total / n * 100) / 100, checkin: b.checkin, checkout: b.checkout, channel: 'RoomBooking', status: b.status,
+        const r = { id: 'web-' + b.code, webCode: b.code, guestId: gid, returning: !!known, roomId: b.roomId, price: Math.round(b.total / n * 100) / 100, checkin: b.checkin, checkout: b.checkout, channel: 'RoomBooking', status: b.status,
             payments: b.paid ? [{ id: 'pw-' + b.code, at: b.createdAt || new Date().toISOString(), amount: b.total, method: 'Tarjeta', note: 'Pagado en RoomBooking' }] : [] };
         if (b.status === 'cancelled') {
             r.penalty = b.penalty || 0;
@@ -442,7 +499,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 const nr = addWeb(b);
                 if (!nr) return;
                 logEvent('Reservaciones', 'Alta', DESCRIBE.Reservaciones(nr), `Reserva web ${b.code} · ${webPay(b)}`);
-                showToast(`Nueva reserva web: ${b.guest?.name || 'huésped'} · Hab. ${roomNumber(nr)}`, 'info', 5000);
+                const st = guestStats(guestOf(nr));
+                showToast(nr.returning ? `Nueva reserva web: ${guestOf(nr).name} vuelve (${st.stays} estadías) · Hab. ${roomNumber(nr)}` : `Nueva reserva web: ${b.guest?.name || 'huésped'} · Hab. ${roomNumber(nr)}`, 'info', 5000);
             } else if (b.status === 'cancelled' && r.status !== 'cancelled') {
                 r.status = 'cancelled';
                 logEvent('Reservaciones', 'Edición', DESCRIBE.Reservaciones(r), 'Estado: cancelada por el huésped desde la web');
@@ -476,10 +534,10 @@ document.addEventListener('DOMContentLoaded', () => {
             rows: () => reservationsData.map(r => [r.id, `<td><strong>${esc(guestOf(r).name)}</strong></td><td>${roomChip(r)}</td><td>In: ${fmtDate(r.checkin)}<span class="cell-subtext">Out: ${fmtDate(r.checkout)}</span></td><td><strong>${money(r.price)}</strong><span class="cell-subtext">por noche</span></td><td>${badge('channel', r.channel)}</td><td>${statusBadge(r.status)}<span class="cell-subtext">${esc(ganttState(r)[1])} · ${balanceOf(r) > 0 ? `Saldo ${money(balanceOf(r))}` : 'Pagada'}</span></td><td>${esc(guestOf(r).email)}<span class="cell-subtext">${esc(phoneOf(guestOf(r)) || '—')}</span></td>${actions(r.id)}`]),
         },
         Huéspedes: {
-            subtitle: 'Registro de nombre, documento, correo y teléfono.',
+            subtitle: 'Ficha de cada huésped: historial, gasto, preferencias y notas.',
             empty: 'No hay huéspedes registrados.',
-            head: ['Nombre', 'Documento', 'Correo Electrónico', 'Teléfono', 'Acciones'],
-            rows: () => guestsData.map(g => [g.id, `<td><strong>${esc(g.name)}</strong></td><td>${esc(docOf(g))}</td><td>${esc(g.email)}</td><td>${esc(phoneOf(g) || '—')}</td>${actions(g.id)}`]),
+            head: ['Huésped', 'Contacto', 'Historial', 'Total gastado', 'Acciones'],
+            rows: () => guestsData.map(g => { const st = guestStats(g); return [g.id, `<td><strong>${esc(g.name)}</strong><span class="cell-subtext">${esc(docOf(g))}</span>${st.tags.length ? `<span class="guest-tags">${guestTags(g)}</span>` : ''}</td><td>${esc(g.email)}<span class="cell-subtext">${esc(phoneOf(g) || '—')}</span></td><td><strong>${st.stays} ${st.stays === 1 ? 'estadía' : 'estadías'}</strong><span class="cell-subtext">${st.last ? `Última: ${fmtDate(st.last)}` : st.next ? `Llega: ${fmtDate(st.next.checkin)}` : 'Primera visita'}</span></td><td><strong>${money(st.spent)}</strong>${st.fav ? `<span class="cell-subtext">Reserva por ${esc(st.fav)}</span>` : ''}</td>${actions(g.id)}`]; }),
         },
         Habitaciones: {
             subtitle: 'Inventario, tarifas y disponibilidad.',
@@ -542,6 +600,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         $('gantt-section').style.display = isDashboard ? 'flex' : 'none';
         if (isDashboard) renderGantt();
+        const showMsgs = isDashboard && can('front');
+        $('msg-section').style.display = showMsgs ? 'flex' : 'none';
+        if (showMsgs) renderMsgSuggestions();
         const showTrends = isDashboard && can('reports');
         $('trends-section').style.display = showTrends ? 'flex' : 'none';
         if (showTrends) renderTrends();
@@ -954,22 +1015,33 @@ document.addEventListener('DOMContentLoaded', () => {
         if (closeConfirm) closeConfirm(false); else closeModal();
     });
 
-    function openDetail(r) {
+    function openDetail(r, as = kind()) {
         if (!r) return;
         const item = (label, html, full) => `<div class="detail-item${full ? ' detail-full' : ''}"><label>${label}</label><p>${html}</p></div>`;
         const views = {
             Reservaciones: () => ['Ficha de Reservación',
-                item('Huésped', esc(guestOf(r).name), true) + item('Habitación', esc(roomNumber(r))) + item('Estado', statusBadge(r.status)) +
+                item('Huésped', `${esc(guestOf(r).name)}${guestTags(guestOf(r))}<span class="detail-links"><button type="button" class="link-btn" data-open-guest="${esc(r.guestId)}">Ver ficha del huésped</button><button type="button" class="link-btn" data-res-msg="1">Enviar mensaje</button></span>`, true) +
+                ((guestOf(r).prefs || []).length || guestOf(r).notes ? item('Para tener en cuenta', `${(guestOf(r).prefs || []).map(x => `<span class="perk">${esc(x)}</span>`).join(' ')}${guestOf(r).notes ? `<span class="cell-subtext">${esc(guestOf(r).notes)}</span>` : ''}`, true) : '') +
+                item('Habitación', esc(roomNumber(r))) + item('Estado', statusBadge(r.status)) +
                 item('Check-In', fmtDate(r.checkin)) + item('Check-Out', fmtDate(r.checkout)) +
                 item('Tarifa por Noche', money(r.price)) + item(`Total (${nights(r)} ${nights(r) === 1 ? 'noche' : 'noches'})`, `<strong>${money(stayTotal(r))}</strong>`) +
                 item('Canal', esc(r.channel)) + (r.webCode ? item('Código RoomBooking', `<strong>${esc(r.webCode)}</strong>`) : '') + item('Teléfono', esc(phoneOf(guestOf(r)) || '—')) + item('Correo', esc(guestOf(r).email), true) +
                 item('Estadía', `${badge(ganttState(r)[0] === 'inhouse' ? 'inhouse' : ganttState(r)[0] === 'done' ? 'done' : 'arrival', ganttState(r)[1])}${r.checkedIn ? `<span class="cell-subtext">Check-in: ${fmtWhen(r.checkedIn)}</span>` : ''}${r.checkedOut ? `<span class="cell-subtext">Check-out: ${fmtWhen(r.checkedOut)}</span>` : ''}`, true) +
                 `<div class="detail-item detail-full">${accountHtml(r)}</div>`],
             Huéspedes: () => {
-                const stays = reservationsData.filter(x => x.guestId === r.id);
+                const st = guestStats(r);
+                const row = (when, what, total, state) => `<li><span class="tl-when">${when}</span><span class="tl-what">${what}</span><span class="tl-total">${total}</span>${state ? `<span class="tl-state">${state}</span>` : ''}</li>`;
+                const realRows = [...st.real].sort((a, b) => b.checkin.localeCompare(a.checkin)).map(x => row(`${fmtDate(x.checkin)} → ${fmtDate(x.checkout)}`, `Hab. ${esc(roomNumber(x))} · ${esc(x.channel)}`, money(x.status === 'cancelled' ? Math.max(0, paidOf(x)) : accountTotal(x)), badge(x.status === 'cancelled' ? 'cancelled' : ganttState(x)[0] === 'done' ? 'done' : ganttState(x)[0] === 'inhouse' ? 'inhouse' : 'confirmed', x.status === 'cancelled' ? 'Cancelada' : ganttState(x)[1])));
+                const pastRows = [...st.visits].reverse().map(v => row(`${fmtDate(v.checkin)} → ${fmtDate(v.checkout)}`, `${esc(v.type)} · ${esc(v.channel)}`, money(v.total), badge('done', 'Visita anterior')));
                 return ['Ficha del Huésped',
-                    item('Nombre Completo', esc(r.name), true) + (r.gender ? item('Género', esc(r.gender)) : '') + item('Documento', esc(docOf(r))) + item('Correo', esc(r.email)) + item('Teléfono', esc(phoneOf(r) || '—')) +
-                    item('Reservaciones', stays.map(x => `Hab. ${esc(roomNumber(x))}: ${fmtDate(x.checkin)} al ${fmtDate(x.checkout)} (${statusNames[x.status].toLowerCase()})`).join('<br>') || 'Ninguna', true)];
+                    `<div class="detail-item detail-full guest-head"><p><strong>${esc(r.name)}</strong>${guestTags(r)}</p></div>` +
+                    `<div class="detail-item detail-full"><div class="guest-kpis"><div><strong>${st.stays}</strong><span>${st.stays === 1 ? 'estadía' : 'estadías'}</span></div><div><strong>${st.nights}</strong><span>${st.nights === 1 ? 'noche' : 'noches'}</span></div><div><strong>${money(st.spent)}</strong><span>gastado</span></div><div><strong>${st.last ? fmtDate(st.last) : '—'}</strong><span>última visita</span></div></div></div>` +
+                    (r.gender ? item('Género', esc(r.gender)) : '') + item('Documento', esc(docOf(r))) + item('Correo', esc(r.email)) + item('Teléfono', esc(phoneOf(r) || '—')) +
+                    (st.fav ? item('Canal preferido', esc(st.fav)) : '') +
+                    item('Preferencias', (r.prefs || []).length ? r.prefs.map(x => `<span class="perk">${esc(x)}</span>`).join(' ') : '<span class="cell-subtext">Sin preferencias anotadas.</span>', true) +
+                    item('Notas internas', r.notes ? esc(r.notes) : '<span class="cell-subtext">Sin notas.</span>', true) +
+                    `<div class="detail-item detail-full"><label>Estadías</label><ul class="guest-timeline">${realRows.join('') + pastRows.join('') || '<li class="cell-subtext">Ninguna todavía.</li>'}</ul></div>` +
+                    `<div class="detail-item detail-full detail-actions">${can('front') ? '<button type="button" class="btn-secondary" data-guest-act="book">Nueva reserva</button>' : ''}<button type="button" class="btn-secondary" data-guest-act="message">Enviar mensaje</button></div>`];
             },
             Habitaciones: () => {
                 const t = roomInfo(r), p = roomPhoto(r, 500);
@@ -989,11 +1061,19 @@ document.addEventListener('DOMContentLoaded', () => {
             Consumo: () => ['Detalle del Consumo',
                 item('Concepto', esc(r.item), true) + item('Habitación', esc(roomNumber(r))) + item('Huésped', esc(consumerOf(r))) + item('Categoría', esc(r.category)) + item('Fecha', fmtDate(r.date)) + item('Importe', money(r.amount))],
         };
-        const [title, html] = views[kind()]();
+        const [title, html] = views[as]();
         fields.innerHTML = `<div class="detail-grid">${html}</div>`;
         btnEditDetail.onclick = () => openModal(r);
         modalMode = null; btnSubmit.textContent = 'Guardar Cambios';
         showModal(title, true);
+        // El botón Editar solo sirve para el tipo de registro de la sección abierta.
+        if (as !== kind()) btnEditDetail.hidden = true;
+        fields.querySelectorAll('[data-guest-act]').forEach(b => b.addEventListener('click', () => {
+            if (b.dataset.guestAct === 'book') { closeModal(); openNewBooking(r); }
+            else openMessage(r, null);
+        }));
+        fields.querySelectorAll('[data-open-guest]').forEach(b => b.addEventListener('click', () => openDetail(guestsData.find(g => g.id === b.dataset.openGuest), 'Huéspedes')));
+        fields.querySelectorAll('[data-res-msg]').forEach(b => b.addEventListener('click', () => openMessage(guestOf(r), r)));
     }
 
     // ============================================================
@@ -1146,6 +1226,119 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     // Si otra pestaña cambia las tarifas, se redibujan.
     window.addEventListener('storage', e => { if (HOTEL && e.key === HOTELS.KEY_RATES && currentSection === 'Habitaciones') renderRates(); });
+
+    // ============================================================
+    // MENSAJES AL HUÉSPED: plantillas para WhatsApp y correo
+    // ============================================================
+    // En la demo solo se abre WhatsApp o el correo con el texto listo: no se envía nada solo.
+    const SPANISH = ['GT', 'SV', 'HN', 'NI', 'CR', 'PA', 'MX', 'CU', 'DO', 'PR', 'CO', 'VE', 'EC', 'PE', 'BO', 'CL', 'AR', 'UY', 'PY', 'ES'];
+    const MSG_NAMES = { confirm: 'Confirmación de reserva', reminder: 'Recordatorio de llegada', balance: 'Saldo pendiente', thanks: 'Gracias y reseña', free: 'Mensaje libre' };
+    const longDay = (d, lang) => new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'es-GT', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
+    const bookingUrl = () => { try { return new URL(`../Booking-Roomdesk/?hotel=${HOTEL_ID}`, location.href).href; } catch (e) { return ''; } };
+    function msgText(tpl, g, r, lang) {
+        const first = (g.name || '').split(' ')[0] || (lang === 'en' ? 'there' : '');
+        const en = lang === 'en';
+        const ci = HOTEL?.checkin || '14:00', co = HOTEL?.checkout || '11:00', place = HOTEL?.place || 'Guatemala';
+        if (!r || tpl === 'free') return en ? `Hi ${first}, this is ${HOTEL_NAME}. ` : `Hola ${first}, te escribimos de ${HOTEL_NAME}. `;
+        const n = nights(r), bal = balanceOf(r), room = roomsData.find(x => x.id === r.roomId);
+        const roomName = room ? roomInfo(room).name : '';
+        const code = r.webCode || r.id.toUpperCase();
+        const prefs = (g.prefs || []).join(', ');
+        if (tpl === 'confirm') return en
+            ? `Hi ${first}! Your booking at ${HOTEL_NAME} is confirmed.\n\n📅 ${longDay(r.checkin, 'en')} to ${longDay(r.checkout, 'en')} (${n} ${n === 1 ? 'night' : 'nights'})\n🛏️ ${roomName} (room ${roomNumber(r)})\n🔖 Code: ${code}\n💳 ${bal > 0 ? `Balance due on arrival: ${money(bal)}` : 'Your stay is fully paid.'}\n\nCheck-in from ${ci}, check-out until ${co}. We’re in ${place}.\nSee you soon!`
+            : `¡Hola ${first}! Tu reserva en ${HOTEL_NAME} está confirmada.\n\n📅 Del ${longDay(r.checkin)} al ${longDay(r.checkout)} (${n} ${n === 1 ? 'noche' : 'noches'})\n🛏️ ${roomName} (hab. ${roomNumber(r)})\n🔖 Código: ${code}\n💳 ${bal > 0 ? `Saldo a pagar al llegar: ${money(bal)}` : 'Tu estadía ya está pagada.'}\n\nEl check-in es desde las ${ci} y el check-out hasta las ${co}. Estamos en ${place}.\n¡Te esperamos!`;
+        if (tpl === 'reminder') return en
+            ? `Hi ${first}! We’re expecting you ${r.checkin === iso(1) ? 'tomorrow' : 'on'} ${longDay(r.checkin, 'en')} at ${HOTEL_NAME}. Check-in is from ${ci}.${bal > 0 ? ` Your balance is ${money(bal)}.` : ''}${prefs ? ` We’ve noted: ${prefs}.` : ''}\n\nIf you’re arriving late or need anything (transport, an extra bed), just reply to this message. Safe travels!`
+            : `¡Hola ${first}! Te esperamos ${r.checkin === iso(1) ? 'mañana' : 'el'} ${longDay(r.checkin)} en ${HOTEL_NAME}. El check-in es desde las ${ci}.${bal > 0 ? ` Tu saldo es de ${money(bal)}.` : ''}${prefs ? ` Ya anotamos: ${prefs}.` : ''}\n\nSi llegás tarde o necesitás algo (transporte, cama extra), respondé este mensaje. ¡Buen viaje!`;
+        if (tpl === 'balance') return en
+            ? `Hi ${first}, this is ${HOTEL_NAME}. Your account has a pending balance of ${money(bal)}. You can pay it at the front desk or by bank transfer before check-out (${co}). Thank you!`
+            : `Hola ${first}, te escribimos de ${HOTEL_NAME}. Tu cuenta tiene un saldo pendiente de ${money(bal)}. Podés pagarlo en recepción o por transferencia antes del check-out (${co}). ¡Gracias!`;
+        return en
+            ? `Thank you for staying with us, ${first}! We hope you enjoyed ${HOTEL?.short || 'your stay'}.\n\nIf you have a minute, a review helps us a lot. Next time, book direct with no fees:\n${bookingUrl()}`
+            : `¡Gracias por quedarte con nosotros, ${first}! Esperamos que hayas disfrutado ${HOTEL?.short || 'tu estadía'}.\n\nSi tenés un minuto, tu reseña nos ayuda muchísimo. La próxima vez reservá directo y sin comisiones:\n${bookingUrl()}`;
+    }
+    // Plantilla que más conviene según en qué va la estadía.
+    function msgDefault(r) {
+        if (!r) return 'free';
+        if (r.checkedOut || (r.checkout < iso(0) && r.status === 'confirmed')) return 'thanks';
+        if (inHouse(r)) return balanceOf(r) > 0 ? 'balance' : 'free';
+        if (r.checkin === iso(1)) return 'reminder';
+        return 'confirm';
+    }
+    // Reserva de referencia para un huésped: la actual, la próxima o la última.
+    const msgStay = g => {
+        const list = reservationsData.filter(r => r.guestId === g.id && r.status !== 'cancelled');
+        return list.find(inHouse) || list.filter(r => r.checkin >= iso(0) && !r.checkedIn).sort((a, b) => a.checkin.localeCompare(b.checkin))[0] || list.sort((a, b) => b.checkout.localeCompare(a.checkout))[0] || null;
+    };
+    let msgCtx = null;
+    function openMessage(g, r, tpl) {
+        if (!g) return;
+        r = r || msgStay(g);
+        const lang = SPANISH.includes(g.country || 'GT') ? 'es' : 'en';
+        msgCtx = { g, r, tpl: tpl || msgDefault(r), lang };
+        modalMode = 'message';
+        const tpls = r ? ['confirm', 'reminder', 'balance', 'thanks', 'free'] : ['free'];
+        const phone = (dialOf(g.country) + (g.phone || '')).replace(/\D/g, '');
+        fields.innerHTML = `<div class="pay-summary"><strong>${esc(g.name)}</strong><span>${esc(phoneOf(g) || 'Sin teléfono')} · ${esc(g.email || 'Sin correo')}${r ? ` · Hab. ${esc(roomNumber(r))}, ${fmtDate(r.checkin)} al ${fmtDate(r.checkout)}` : ''}</span></div>` +
+            row(select('input-msg-tpl', 'Plantilla', tpls.map(k => [k, MSG_NAMES[k]]), msgCtx.tpl), select('input-msg-lang', 'Idioma del mensaje', [['es', 'Español'], ['en', 'English']], lang)) +
+            group('input-msg-text', 'Mensaje (lo podés editar)', '<textarea id="input-msg-text" rows="10"></textarea>') +
+            `<div class="msg-actions"><a class="btn-primary msg-wa" id="msg-wa" target="_blank" rel="noopener">Abrir WhatsApp</a><a class="btn-secondary" id="msg-mail">Enviar por correo</a><button type="button" class="btn-secondary" id="msg-copy">Copiar texto</button></div>` +
+            '<p class="field-hint">En la demo se abre WhatsApp o el correo con el texto listo; nada se envía solo.</p>';
+        const fill = () => { $('input-msg-text').value = msgText(msgCtx.tpl, g, r, msgCtx.lang); links(); };
+        const links = () => {
+            const text = $('input-msg-text').value, subject = `${HOTEL_NAME} · ${MSG_NAMES[msgCtx.tpl]}`;
+            const wa = $('msg-wa'), mail = $('msg-mail');
+            if (phone.length >= 8) { wa.href = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`; wa.removeAttribute('aria-disabled'); } else { wa.removeAttribute('href'); wa.setAttribute('aria-disabled', 'true'); }
+            if (g.email) { mail.href = `mailto:${encodeURIComponent(g.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`; mail.removeAttribute('aria-disabled'); } else { mail.removeAttribute('href'); mail.setAttribute('aria-disabled', 'true'); }
+        };
+        $('input-msg-tpl').addEventListener('change', e => { msgCtx.tpl = e.target.value; fill(); });
+        $('input-msg-lang').addEventListener('change', e => { msgCtx.lang = e.target.value; fill(); });
+        $('input-msg-text').addEventListener('input', links);
+        const sent = how => {
+            if (r) { r.sent = r.sent || {}; r.sent[msgCtx.tpl] = new Date().toISOString(); }
+            logEvent('Mensajes', 'Mensaje', g.name, `${MSG_NAMES[msgCtx.tpl]} · ${how}${r ? ` · Hab. ${roomNumber(r)}` : ''}`);
+            if (currentSection === 'Dashboard') renderMsgSuggestions();
+        };
+        $('msg-wa').addEventListener('click', e => { if (!e.currentTarget.href) { e.preventDefault(); return showToast('Este huésped no tiene teléfono registrado.', 'warning'); } sent('WhatsApp'); });
+        $('msg-mail').addEventListener('click', e => { if (!e.currentTarget.href) { e.preventDefault(); return showToast('Este huésped no tiene correo registrado.', 'warning'); } sent('correo'); });
+        $('msg-copy').addEventListener('click', async () => {
+            try { await navigator.clipboard.writeText($('input-msg-text').value); showToast('Texto copiado. Pegalo donde quieras.'); }
+            catch (err) { $('input-msg-text').select(); showToast('Seleccioné el texto: copialo con Ctrl+C.', 'info'); }
+            sent('texto copiado');
+        });
+        fill();
+        showModal(`Mensaje para ${g.name.split(' ')[0]}`, false);
+        btnSubmit.hidden = true;
+    }
+    // Sugerencias del día: recordatorios, cobros, confirmaciones y agradecimientos que faltan.
+    function msgSuggestions() {
+        const today = iso(0), tomorrow = iso(1), list = [];
+        const not = (r, k) => !(r.sent && r.sent[k]);
+        reservationsData.filter(r => r.status !== 'cancelled').forEach(r => {
+            if (r.checkin === tomorrow && !r.checkedIn && not(r, 'reminder')) list.push([r, 'reminder', 'Llega mañana: recordale la hora de check-in.', 1]);
+            else if (inHouse(r) && balanceOf(r) > 0 && r.checkout <= tomorrow && not(r, 'balance')) list.push([r, 'balance', `Sale ${r.checkout <= today ? 'hoy' : 'mañana'} con saldo de ${money(balanceOf(r))}.`, 0]);
+            else if (r.checkedOut && toIso(new Date(r.checkedOut)) >= iso(-4) && not(r, 'thanks')) list.push([r, 'thanks', 'Ya se fue: agradecele y pedile una reseña.', 3]);
+            else if ((r.webCode || r.newHere) && r.status === 'confirmed' && r.checkin > tomorrow && not(r, 'confirm')) list.push([r, 'confirm', `Reserva nueva para el ${fmtDate(r.checkin)}: mandale la confirmación.`, 2]);
+        });
+        return list.sort((a, b) => a[3] - b[3]);
+    }
+    function renderMsgSuggestions() {
+        const list = msgSuggestions();
+        $('msg-count').textContent = list.length ? `${list.length} ${list.length === 1 ? 'pendiente' : 'pendientes'}` : '';
+        $('msg-list').innerHTML = list.length ? list.slice(0, 6).map(([r, tpl, why]) => `<li><span class="msg-who"><strong>${esc(guestOf(r).name)}</strong>${guestTags(guestOf(r))}<small>${esc(why)}</small></span><span class="badge-status channel">${esc(MSG_NAMES[tpl])}</span><button type="button" class="btn-stay hk-next" data-msg-res="${esc(r.id)}" data-msg-tpl="${tpl}">Escribir</button></li>`).join('') +
+            (list.length > 6 ? `<li class="cell-subtext">Y ${list.length - 6} más.</li>` : '') : '<li class="hk-empty">No hay mensajes pendientes por hoy.</li>';
+    }
+    $('msg-list').addEventListener('click', e => {
+        const b = e.target.closest('[data-msg-res]');
+        if (!b) return;
+        const r = reservationsData.find(x => x.id === b.dataset.msgRes);
+        if (r) openMessage(guestOf(r), r, b.dataset.msgTpl);
+    });
+    function openNewBooking(g) {
+        const btn = [...navButtons].find(b => b.dataset.section === 'Reservaciones');
+        if (btn && currentSection !== 'Reservaciones') btn.click();
+        openModal({ guestId: g.id });
+    }
 
     // ============================================================
     // LIMPIEZA (HOUSEKEEPING): sucia → limpiando → limpia → inspeccionada
@@ -1522,7 +1715,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 input('input-guest-name', 'Nombre Completo', 'text', v.name) +
                 row(select('input-guest-doctype', 'Documento', same(['DPI', 'Pasaporte', 'Otro']), v.docType || 'DPI'), input('input-guest-doc', 'Número de documento (opcional)', 'text', v.doc, 'autocomplete="off" placeholder="G12345678"')) +
                 input('input-guest-email', 'Correo Electrónico', 'email', v.email) +
-                `<div class="form-row phone-row">${select('input-guest-country', 'País', COUNTRIES.map(([c, n, d]) => [c, `${n} (${d})`]), v.country || 'GT')}${input('input-guest-phone', 'Teléfono (opcional)', 'tel', v.phone, 'inputmode="tel" autocomplete="tel-national" placeholder="5555 1234"')}</div>`,
+                `<div class="form-row phone-row">${select('input-guest-country', 'País', COUNTRIES.map(([c, n, d]) => [c, `${n} (${d})`]), v.country || 'GT')}${input('input-guest-phone', 'Teléfono (opcional)', 'tel', v.phone, 'inputmode="tel" autocomplete="tel-national" placeholder="5555 1234"')}</div>` +
+                input('input-guest-prefs', 'Preferencias (separadas por coma)', 'text', (v.prefs || []).join(', '), 'maxlength="160" placeholder="Planta baja, desayuno temprano, sin gluten"') +
+                group('input-guest-notes', 'Notas internas (el huésped no las ve)', `<textarea id="input-guest-notes" rows="2" maxlength="300" placeholder="Viene por trabajo, celebra un aniversario…">${esc(v.notes || '')}</textarea>`),
             Habitaciones: () =>
                 row(input('input-room-number', 'Número', 'text', v.number), select('input-room-type', 'Tipo', same(['Doble', 'Triple', 'Cuádruple', 'Quíntuple', 'Suite', 'Semi', 'Dorm']), v.type)) +
                 input('input-room-price', 'Precio/Noche (Q)', 'number', v.price, priceAttrs) +
@@ -1554,6 +1749,18 @@ document.addEventListener('DOMContentLoaded', () => {
             };
             ['input-room', 'input-checkin', 'input-checkout'].forEach(id => $(id).addEventListener('change', () => suggest(true)));
             suggest(!r?.id);
+            // Si el huésped ya vino antes, se ve de una: estadías, preferencias y notas.
+            $('input-guest').closest('.form-group').insertAdjacentHTML('beforeend', '<span class="field-hint guest-hint" id="guest-hint"></span>');
+            const hint = () => {
+                const g = guestsData.find(x => x.id === $('input-guest').value), el = $('guest-hint');
+                if (!g) { el.textContent = ''; return; }
+                const st = guestStats(g), past = st.stays - (r?.id && reservationsData.some(x => x.id === r.id && x.status !== 'cancelled') ? 1 : 0);
+                el.innerHTML = past > 0
+                    ? `${guestTags(g)} ${past} ${past === 1 ? 'estadía' : 'estadías'} antes${st.last ? ` · última ${fmtDate(st.last)}` : ''}${(g.prefs || []).length ? ` · Prefiere: ${esc(g.prefs.join(', '))}` : ''}${g.notes ? `<br>${esc(g.notes)}` : ''}`
+                    : 'Primera vez en el hotel.';
+            };
+            $('input-guest').addEventListener('change', hint);
+            hint();
         }
         showModal(r?.id ? 'Editar Registro' : kind() === 'Reservaciones' ? 'Nueva Reservación' : 'Añadir Registro', false);
         fields.querySelector('input, select')?.focus();
@@ -1586,7 +1793,10 @@ document.addEventListener('DOMContentLoaded', () => {
             need('input-channel-name', 'Ingrese el nombre del canal.');
             if (channelsData.some(c => c.id !== id && c.name.toLowerCase() === data.name.toLowerCase())) errors['input-channel-name'] = 'Ya existe un canal con ese nombre.';
         } else if (kind() === 'Huéspedes') {
-            data = { name: val('input-guest-name'), docType: val('input-guest-doctype'), doc: val('input-guest-doc').replace(/\s+/g, ' '), email: val('input-guest-email'), country: val('input-guest-country'), phone: val('input-guest-phone').replace(/\s+/g, ' ') };
+            data = { name: val('input-guest-name'), docType: val('input-guest-doctype'), doc: val('input-guest-doc').replace(/\s+/g, ' '), email: val('input-guest-email'), country: val('input-guest-country'), phone: val('input-guest-phone').replace(/\s+/g, ' '),
+                prefs: [...new Set(val('input-guest-prefs').split(',').map(x => x.trim()).filter(Boolean))].slice(0, 8), notes: val('input-guest-notes') };
+            const twin = findGuest(data.email, data.doc, id);
+            if (twin) errors[normMail(twin.email) === normMail(data.email) ? 'input-guest-email' : 'input-guest-doc'] = `Ya está registrado: ${twin.name}. Usá su ficha para no duplicarlo.`;
             if (data.doc && !/^[A-Za-z0-9][A-Za-z0-9 -]{3,19}$/.test(data.doc)) errors['input-guest-doc'] = 'Use de 4 a 20 letras o números.';
             need('input-guest-name', 'Ingrese el nombre.');
             if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) errors['input-guest-email'] = 'Ingrese un correo válido.';
@@ -1634,6 +1844,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (modalMode === 'rate') return saveRate();
         if (modalMode === 'cancel') return saveCancel();
         if (modalMode === 'block') return saveBlock();
+        if (modalMode === 'message') return;
         const id = recordIdInput.value;
         const [data, errors] = readForm(id);
         showErrors(errors);
@@ -1650,7 +1861,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (toCancel) data.status = prev.status;
         let rec;
         if (id) rec = Object.assign(list.find(r => r.id === id), data);
-        else list.push(rec = { id: newId('n'), ...(k === 'Habitaciones' ? { blocks: [] } : {}), ...data });
+        else list.push(rec = { id: newId('n'), ...(k === 'Habitaciones' ? { blocks: [] } : {}), ...(k === 'Reservaciones' ? { newHere: true } : {}), ...data });
         if (k === 'Habitaciones' && (!prev || prev.hk !== rec.hk)) { rec.hkAt = new Date().toISOString(); rec.hkBy = actor(); }
         // Si una reserva cambia de habitación, sus consumos la acompañan.
         if (k === 'Reservaciones') billingData.forEach(b => { if (b.resId === rec.id) b.roomId = rec.roomId; });
