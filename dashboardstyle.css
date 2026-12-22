@@ -2730,3 +2730,55 @@ html { overflow-x: clip; }
 @media (max-width: 760px) { .cash-controls, .cash-check { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 
 .pay-list strong.neg { color: var(--danger-color); }
+
+/* ---------- Roles ---------- */
+.role-switch { display: grid; gap: 4px; margin: 8px 6px 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-sub); }
+.role-switch select { font: 600 13px/1.2 Inter, sans-serif; text-transform: none; letter-spacing: 0; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--glass-border); background: var(--input-bg); color: var(--text-main); }
+.nav-btn[hidden], .menu-section-divider[hidden] { display: none !important; }
+
+/* ---------- Limpieza (housekeeping) ---------- */
+.badge-status.hk-progress { background: rgba(43, 100, 136, 0.12); color: var(--icon-active); border-color: rgba(43, 100, 136, 0.26); }
+.badge-status.hk-inspected { background: rgba(63, 107, 71, 0.2); color: var(--success-color); border-color: rgba(63, 107, 71, 0.4); }
+.hk-dot.sucia { background: var(--warning-color); }
+.hk-dot.limpiando { background: var(--icon-active); }
+.hk-dot.limpia { background: #6f9a76; }
+.hk-dot.inspeccionada { background: var(--success-color); box-shadow: 0 0 0 2px rgba(63, 107, 71, .25); }
+.hk-box { flex-direction: column; gap: 14px; }
+.hk-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.hk-kpi { padding: 12px 14px; border-radius: 14px; background: var(--card-bg); border: 1px solid var(--glass-border); display: grid; gap: 2px; }
+.hk-kpi strong { font-size: 24px; line-height: 1; color: var(--text-main); }
+.hk-kpi span { font-size: 12px; color: var(--text-sub); }
+.hk-kpi.sucia strong { color: var(--warning-color); }
+.hk-kpi.limpiando strong { color: var(--icon-active); }
+.hk-kpi.inspeccionada strong { color: var(--success-color); }
+.hk-alert { margin: 0; padding: 10px 14px; border-radius: 12px; background: rgba(255, 159, 10, 0.12); border: 1px solid rgba(255, 159, 10, 0.3); color: var(--warning-color); font-weight: 600; font-size: 13px; }
+.hk-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.hk-col { display: grid; gap: 8px; padding: 10px; border-radius: 16px; background: var(--glass-bg); border: 1px solid var(--glass-border); min-width: 0; }
+.hk-col h4 { margin: 0 0 2px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-main); }
+.hk-col h4 span { margin-left: auto; font-size: 12px; color: var(--text-sub); background: var(--card-bg); border-radius: 999px; padding: 2px 8px; }
+.hk-empty { margin: 4px 2px; font-size: 12px; color: var(--text-sub); }
+.hk-card { padding: 10px 12px; border-radius: 12px; background: var(--card-bg); border: 1px solid var(--glass-border); display: grid; gap: 4px; border-left: 4px solid transparent; }
+.hk-card.arrive { border-left-color: var(--warning-color); }
+.hk-card.out { border-left-color: var(--icon-active); }
+.hk-card.maint, .hk-card.blocked { opacity: .75; }
+.hk-card-top { display: flex; align-items: baseline; gap: 8px; }
+.hk-card-top strong { font-size: 17px; color: var(--text-main); }
+.hk-card-top small { font-size: 12px; color: var(--text-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hk-today { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-sub); }
+.hk-today.arrive { color: var(--warning-color); }
+.hk-today.out { color: var(--icon-active); }
+.hk-today.maint, .hk-today.blocked { color: var(--danger-color); }
+.hk-since { margin: 0; font-size: 11px; color: var(--text-sub); }
+.hk-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.btn-stay.hk-next { background: var(--icon-active); color: #fff; }
+.hk-col.limpia .btn-stay.hk-next { background: var(--success-color); }
+.hk-wait { font-size: 12px; font-weight: 600; color: var(--text-sub); }
+.hk-wait.ok { color: var(--success-color); }
+.hk-back { border: 0; background: none; padding: 2px 0; font: 600 12px/1 Inter, sans-serif; color: var(--text-sub); text-decoration: underline; cursor: pointer; }
+.hk-back:hover { color: var(--warning-color); }
+@media (max-width: 1100px) { .hk-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .hk-board, .hk-kpis { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .hk-board { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Bloqueos por fechas ---------- */
+.gantt-block { position: absolute; top: 4px; bottom: 4px; z-index: 1; border-radius: 8px; background: repeating-linear-gradient(45deg, rgba(176, 72, 62, 0.22) 0 6px, rgba(176, 72, 62, 0.08) 6px 12px); border: 1px dashed rgba(176, 72, 62, 0.5); display: flex; align-items: center; overflow: hidden; pointer-events: auto; cursor: not-allowed; }
+.gantt-block span { padding: 0 8px; font-size: 11px; font-weight: 700; color: var(--danger-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

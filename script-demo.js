@@ -38,6 +38,21 @@ document.addEventListener('DOMContentLoaded', () => {
     const HOTEL_ID = HOTEL ? HOTEL.id : 'hotel-ejemplo';
     const HOTEL_NAME = HOTEL ? HOTEL.name : 'Hotel Ejemplo';
 
+    // ---- Roles: cada puesto ve solo lo que usa ----
+    // admin: todo. Recepción: reservas, huéspedes, cobros y cierre de caja. Limpieza: el tablero de limpieza.
+    const ROLES = {
+        admin: { name: 'Administración', sections: ['Dashboard', 'Reservaciones', 'Huéspedes', 'Habitaciones', 'Limpieza', 'Reportes', 'Consumo', 'Historial'],
+            perms: ['delete', 'rooms', 'reports', 'channels', 'cash', 'inspect', 'front'] },
+        recepcion: { name: 'Recepción', sections: ['Dashboard', 'Reservaciones', 'Huéspedes', 'Habitaciones', 'Limpieza', 'Reportes', 'Consumo'],
+            perms: ['cash', 'inspect', 'front'] },
+        limpieza: { name: 'Limpieza', sections: ['Limpieza'], perms: [] },
+    };
+    let ROLE_ID = ROLES[readSession('roomdesk_demo_role')] ? readSession('roomdesk_demo_role') : 'admin';
+    const role = () => ROLES[ROLE_ID];
+    const can = perm => role().perms.includes(perm);
+    // Quién hizo cada cosa, para el historial: "admin · Recepción".
+    const actor = () => `${USER} · ${role().name}`;
+
     // status: 'Disponible' o 'Mantenimiento'. "Ocupada" se calcula según las reservas.
     // clean: limpieza de la habitación (housekeeping), independiente de la ocupación.
     // Las habitaciones se guardan por hotel: lo que se edita acá lo usa el motor de reservas.
@@ -55,6 +70,16 @@ document.addEventListener('DOMContentLoaded', () => {
         { id: 'r11', number: 'D2', type: 'Dorm', price: 95, status: 'Disponible', clean: true },
         { id: 'r12', number: 'SM1', type: 'Semi', price: 160, status: 'Disponible', clean: true },
     ];
+    // Limpieza por pasos y bloqueos por fechas (los mismos que lee el motor de reservas).
+    const HK_STATES = ['sucia', 'limpiando', 'limpia', 'inspeccionada'];
+    const HK_NAMES = { sucia: 'Sucia', limpiando: 'Limpiando', limpia: 'Limpia', inspeccionada: 'Inspeccionada' };
+    const isCleanHk = hk => hk === 'limpia' || hk === 'inspeccionada';
+    roomsData.forEach(r => {
+        if (!HK_STATES.includes(r.hk)) r.hk = r.clean === false ? 'sucia' : 'inspeccionada';
+        r.clean = isCleanHk(r.hk);
+        if (!Array.isArray(r.blocks)) r.blocks = [];
+    });
+    const blockOn = (room, checkin, checkout) => (room.blocks || []).find(b => b.from < checkout && checkin < b.to) || null;
 
     // Código telefónico por país: el huésped elige el país y escribe solo su número.
     const COUNTRIES = [
@@ -114,7 +139,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const guestOf = r => guestsData.find(g => g.id === r.guestId) || {};
     const roomNumber = r => roomsData.find(x => x.id === r.roomId)?.number || '—';
     const nights = r => daysBetween(r.checkin, r.checkout);
-    const cleanLabel = room => room.clean === false ? 'Sucia' : 'Limpia';
+    const cleanLabel = room => HK_NAMES[room.hk] || (room.clean === false ? 'Sucia' : 'Limpia');
     const stayTotal = r => nights(r) * r.price;
     // Un consumo pertenece a una estadía: de ahí salen la habitación y el huésped.
     const resOf = b => reservationsData.find(r => r.id === b.resId);
@@ -153,16 +178,15 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentSection = 'Dashboard';
     // El Dashboard muestra reservaciones, así que comparte sus formularios y fichas;
     // Reportes hace lo mismo con los canales.
-    const kind = () => ({ Dashboard: 'Reservaciones', Reportes: 'Config. Canal' }[currentSection] || currentSection);
+    const kind = () => ({ Dashboard: 'Reservaciones', Reportes: 'Config. Canal', Limpieza: 'Habitaciones' }[currentSection] || currentSection);
 
     document.querySelectorAll('.user-name').forEach(el => el.textContent = USER);
-    document.querySelectorAll('.user-role').forEach(el => el.textContent = HOTEL_NAME);
     document.title = `RoomDesk — Versión de prueba (${HOTEL_NAME})`;
     $('crud-title').textContent = `Bienvenido, ${USER}`;
 
     $('logout-btn').addEventListener('click', async () => {
         if (!await confirmAction('Los cambios que hizo en la demo se van a perder.', { title: '¿Cerrar sesión?', okText: 'Cerrar sesión' })) return;
-        try { ['roomdesk_demo_session', 'roomdesk_demo_hotel', 'roomdesk_demo_user'].forEach(k => sessionStorage.removeItem(k)); } catch (e) { }
+        try { ['roomdesk_demo_session', 'roomdesk_demo_hotel', 'roomdesk_demo_user', 'roomdesk_demo_role'].forEach(k => sessionStorage.removeItem(k)); } catch (e) { }
         window.location.href = 'index.html';
     });
 
@@ -266,11 +290,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const s = roomStatus(room);
         return badge({ Ocupada: 'room-occupied', Mantenimiento: 'room-maint' }[s] || 'room-available', s);
     };
-    const cleanBadge = room => badge(room.clean === false ? 'hk-dirty' : 'hk-clean', cleanLabel(room));
+    const HK_BADGE = { sucia: 'hk-dirty', limpiando: 'hk-progress', limpia: 'hk-clean', inspeccionada: 'hk-inspected' };
+    const cleanBadge = room => badge(HK_BADGE[room.hk] || 'hk-clean', cleanLabel(room));
     const channelBadge = c => c.active ? badge('channel', 'Activo') : badge('channel-inactive', 'Inactivo');
     const roomChip = r => `<span class="badge-channel" style="font-weight:700;">${esc(roomNumber(r))}</span>`;
 
-    const actions = id => `<td><div class="action-buttons"><button class="btn-icon edit-btn" data-id="${id}" aria-label="Editar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg></button><button class="btn-icon delete delete-btn" data-id="${id}" aria-label="Eliminar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button></div></td>`;
+    const actionsFull = id => `<td><div class="action-buttons"><button class="btn-icon edit-btn" data-id="${id}" aria-label="Editar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg></button>${can('delete') ? `<button class="btn-icon delete delete-btn" data-id="${id}" aria-label="Eliminar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>` : ''}</div></td>`;
+    // Recepción no edita habitaciones (eso es de la administración) y nadie fuera de la administración borra registros.
+    const actions = id => currentSection === 'Habitaciones' && !can('rooms') ? '<td><span class="cell-subtext">Solo lectura</span></td>' : actionsFull(id);
 
     function emptyRow(cols, text) {
         return `<tr class="row-empty"><td colspan="${cols}" class="table-empty"><span class="empty-icon"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/><path d="M8 11h6"/></svg></span><span>${text}</span></td></tr>`;
@@ -293,8 +320,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // HISTORIAL DE MOVIMIENTOS
     // ============================================================
     const LOG_TYPE = { Reservaciones: 'Reservaciones', Huéspedes: 'Huéspedes', Habitaciones: 'Habitaciones', Consumo: 'Consumo', 'Config. Canal': 'Canales' };
-    const LOG_TYPES = ['Huéspedes', 'Reservaciones', 'Pagos', 'Habitaciones', 'Tarifas', 'Consumo', 'Canales', 'Usuarios'];
-    const ACTION_BADGE = { Alta: 'arrival', Edición: 'channel', Baja: 'departure', Voucher: 'pending', Ingreso: 'arrival', Salida: 'departure', 'Check-in': 'arrival', 'Check-out': 'departure', Pago: 'inhouse', Reembolso: 'departure', Cancelación: 'departure', Cierre: 'channel' };
+    const LOG_TYPES = ['Huéspedes', 'Reservaciones', 'Pagos', 'Habitaciones', 'Limpieza', 'Tarifas', 'Consumo', 'Canales', 'Usuarios'];
+    const ACTION_BADGE = { Alta: 'arrival', Edición: 'channel', Baja: 'departure', Voucher: 'pending', Ingreso: 'arrival', Salida: 'departure', 'Check-in': 'arrival', 'Check-out': 'departure', Pago: 'inhouse', Reembolso: 'departure', Cancelación: 'departure', Cierre: 'channel', Sucia: 'departure', Limpieza: 'pending', Limpia: 'arrival', Inspección: 'inhouse', Bloqueo: 'pending', Desbloqueo: 'arrival' };
     const roomStateName = s => s === 'Mantenimiento' ? 'En mantenimiento' : 'Disponible';
     const docOf = g => g.doc ? `${g.docType || 'Documento'} · ${g.doc}` : '—';
     const roomInfo = r => (HOTEL ? HOTELS.typeOf(HOTEL, r.type) : { name: r.type, cap: '', beds: '', size: '', perks: [], blurb: '' });
@@ -317,7 +344,9 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     let historyData = [];
     let historyFilter = 'Todos';
-    const logEvent = (type, action, text, detail = '', at = new Date()) => historyData.push({ id: newId('h'), at, type, action, text, detail });
+    // Lo cargado como ejemplo (fechas pasadas) lo hizo la administración.
+    const BOOT = Date.now();
+    const logEvent = (type, action, text, detail = '', at = new Date(), by = at.getTime() < BOOT - 60000 ? `${USER} · Administración` : actor()) => historyData.push({ id: newId('h'), at, type, action, text, detail, by });
     const at = (isoDay, hh, mm) => new Date(`${isoDay}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00`);
     const before = (isoDay, n) => (isoDay < iso(0) ? addDays(isoDay, -n) : iso(-n));
 
@@ -472,13 +501,14 @@ document.addEventListener('DOMContentLoaded', () => {
             rows: () => channelsData.map(c => [c.id, `<td><strong>${esc(c.name)}</strong></td><td>${reservationsData.filter(r => r.channel === c.name).length}</td><td>${channelBadge(c)}</td>${actions(c.id)}`]),
         },
         Reportes: { subtitle: 'Reportes en PDF y canales de reserva.' },
+        Limpieza: { subtitle: 'Qué habitación limpiar primero y en qué paso va cada una.' },
         Historial: {
             subtitle: 'Todo lo que se hizo en el panel, separado por tipo.',
             title: 'Historial de movimientos',
             empty: 'No hay movimientos de este tipo.',
             head: ['Fecha y hora', 'Tipo', 'Movimiento', 'Detalle', 'Usuario'],
             rows: () => [...historyData].sort((a, b) => b.at - a.at).filter(h => historyFilter === 'Todos' || h.type === historyFilter)
-                .map(h => [null, `<td>${fmtStamp(h.at)}<span class="cell-subtext">${fmtTime(h.at)}</span></td><td><span class="badge-channel">${esc(h.type)}</span></td><td>${badge(ACTION_BADGE[h.action], h.action)}</td><td><strong>${esc(h.text)}</strong>${h.detail ? `<span class="cell-subtext">${esc(h.detail)}</span>` : ''}</td><td>${esc(USER)}</td>`]),
+                .map(h => [null, `<td>${fmtStamp(h.at)}<span class="cell-subtext">${fmtTime(h.at)}</span></td><td><span class="badge-channel">${esc(h.type)}</span></td><td>${badge(ACTION_BADGE[h.action], h.action)}</td><td><strong>${esc(h.text)}</strong>${h.detail ? `<span class="cell-subtext">${esc(h.detail)}</span>` : ''}</td><td>${esc(h.by || USER)}</td>`]),
         },
     };
 
@@ -489,15 +519,21 @@ document.addEventListener('DOMContentLoaded', () => {
         const isReports = currentSection === 'Reportes';
         const s = sections[currentSection];
 
-        $('crud-subtitle').textContent = s.subtitle;
+        const isHk = currentSection === 'Limpieza';
+        $('crud-subtitle').textContent = isReports && !can('reports') ? 'Cierre de caja del día.' : s.subtitle;
         $('reports-section').style.display = isReports ? 'block' : 'none';
-        $('main-data-box').style.display = isReports ? 'none' : 'flex';
+        $('main-data-box').style.display = isReports || isHk ? 'none' : 'flex';
+        $('hk-section').style.display = isHk ? 'flex' : 'none';
+        if (isHk) renderHousekeeping();
+        $('blocks-section').style.display = currentSection === 'Habitaciones' ? 'flex' : 'none';
+        if (currentSection === 'Habitaciones') renderBlocks();
         $('dashboard-cards-section').style.display = isDashboard ? 'grid' : 'none';
         const isHistory = currentSection === 'Historial';
-        $('crud-actions-panel').style.display = isDashboard || isReports || isHistory ? 'none' : 'flex';
+        $('crud-actions-panel').style.display = isDashboard || isReports || isHistory || isHk || (currentSection === 'Habitaciones' && !can('rooms')) ? 'none' : 'flex';
         $('accounts-section').style.display = currentSection === 'Consumo' ? 'flex' : 'none';
-        $('rates-section').style.display = currentSection === 'Habitaciones' && HOTEL ? 'flex' : 'none';
-        if (currentSection === 'Habitaciones' && HOTEL) renderRates();
+        const showRates = currentSection === 'Habitaciones' && HOTEL && can('rooms');
+        $('rates-section').style.display = showRates ? 'flex' : 'none';
+        if (showRates) renderRates();
         if (currentSection === 'Consumo') renderAccounts();
         $('history-filters').hidden = !isHistory;
         if (isHistory) renderHistoryFilters();
@@ -507,6 +543,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('gantt-section').style.display = isDashboard ? 'flex' : 'none';
         if (isDashboard) renderGantt();
 
+        if (isHk) return;
         if (isReports) {
             fillTable(sections['Config. Canal'], $('channels-table-head'), $('channels-table-body'));
             renderCash();
@@ -645,7 +682,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const bars = lanes.map(l => `<div class="gantt-lane">${l.map((r, i) => ganttBar(r, l[i + 1], start)).join('')}</div>`).join('') || '<div class="gantt-lane"></div>';
             const dirty = room.clean === false;
             const hk = `<button type="button" class="hk-toggle${dirty ? ' dirty' : ''}" data-room-id="${room.id}" title="${dirty ? 'Marcar como limpia' : 'Marcar como sucia'}" aria-label="Habitación ${esc(room.number)}: ${cleanLabel(room).toLowerCase()}. ${dirty ? 'Marcar como limpia' : 'Marcar como sucia'}"><i class="hk-dot${dirty ? ' dirty' : ''}"></i>${cleanLabel(room)}</button>`;
-            return `<div class="gantt-row"><div class="gantt-room"><div class="gantt-room-top"><strong>${esc(room.number)}</strong>${hk}</div><small>${esc(room.type)}</small></div><div class="gantt-track${maint ? ' maint' : ' bookable'}" data-room-id="${room.id}"><div class="gantt-cells" aria-hidden="true">${cells}</div>${maint ? '<span class="gantt-maint">En mantenimiento</span>' : ''}${bars}</div></div>`;
+            const pct = n => `${(n * 100 / GANTT_DAYS).toFixed(3)}%`;
+            const blocks = (room.blocks || []).filter(b => b.from < end && b.to > start).map(b => {
+                const a = Math.max(0, daysBetween(start, b.from) + 0.5), z = Math.min(GANTT_DAYS, daysBetween(start, b.to) + 0.5);
+                const full = `Habitación ${room.number} bloqueada del ${fmtDate(b.from)} al ${fmtDate(lastNight(b))} · ${b.reason}${b.note ? ` · ${b.note}` : ''}`;
+                return `<span class="gantt-block" title="${esc(full)}" style="left:${pct(a)};width:${pct(z - a)}"><span>Bloqueada · ${esc(b.reason)}</span></span>`;
+            }).join('');
+            return `<div class="gantt-row"><div class="gantt-room"><div class="gantt-room-top"><strong>${esc(room.number)}</strong>${hk}</div><small>${esc(room.type)}</small></div><div class="gantt-track${maint ? ' maint' : ' bookable'}" data-room-id="${room.id}"><div class="gantt-cells" aria-hidden="true">${cells}</div>${maint ? '<span class="gantt-maint">En mantenimiento</span>' : ''}${blocks}${bars}</div></div>`;
         }).join('') + (roomsData.length ? '' : '<p class="gantt-range">No hay habitaciones registradas.</p>');
     }
 
@@ -666,7 +709,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const night = iso(ganttOffset + i);
         const room = roomsData.find(r => r.id === track.dataset.roomId);
         const taken = room.type !== 'Dorm' && reservationsData.some(r => r.roomId === room.id && r.status !== 'cancelled' && r.checkin <= night && night < r.checkout);
-        return { track, i, night, room, taken };
+        const blocked = blockOn(room, night, addDays(night, 1));
+        return { track, i, night, room, taken, blocked };
     }
 
     const ghost = document.createElement('div');
@@ -676,7 +720,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     $('gantt').addEventListener('mousemove', e => {
         const slot = ganttSlot(e);
-        if (!slot || slot.i < 0 || slot.i >= GANTT_DAYS - 1 || slot.room.status === 'Mantenimiento' || slot.taken || slot.night < iso(0)) {
+        if (!slot || slot.i < 0 || slot.i >= GANTT_DAYS - 1 || slot.room.status === 'Mantenimiento' || slot.taken || slot.blocked || slot.night < iso(0) || !can('front')) {
             ghost.remove();
             return;
         }
@@ -690,8 +734,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const hk = e.target.closest('.hk-toggle');
         if (hk) {
             const room = roomsData.find(r => r.id === hk.dataset.roomId);
-            room.clean = room.clean === false;
-            logEvent('Habitaciones', 'Edición', DESCRIBE.Habitaciones(room), `Limpieza: ${room.clean ? 'Sucia → Limpia' : 'Limpia → Sucia'}`);
+            setHk(room, room.clean ? 'sucia' : 'limpia');
             render();
             showToast(`Habitación ${room.number} marcada como ${cleanLabel(room).toLowerCase()}`, room.clean ? 'success' : 'info');
             return;
@@ -702,6 +745,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const slot = ganttSlot(e);
         if (!slot || slot.i < 0) return;
         if (slot.room.status === 'Mantenimiento') return showToast(`La habitación ${slot.room.number} está en mantenimiento.`, 'warning');
+        if (slot.blocked) return showToast(`La habitación ${slot.room.number} está bloqueada esa noche (${slot.blocked.reason}).`, 'warning');
         if (slot.night < iso(0)) return showToast('No se pueden crear reservas en fechas pasadas.', 'warning');
         if (slot.taken) {
             const busy = reservationsData.find(r => r.roomId === slot.room.id && r.status !== 'cancelled' && r.checkin <= slot.night && slot.night < r.checkout);
@@ -749,7 +793,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function showModal(title, isDetail) {
         $('modal-title').textContent = title;
         btnSubmit.hidden = isDetail;
-        btnEditDetail.hidden = !isDetail;
+        btnEditDetail.hidden = !isDetail || (['Habitaciones', 'Config. Canal'].includes(kind()) && !can('rooms'));
         crudModal.classList.add('open');
     }
     const closeModal = () => crudModal.classList.remove('open');
@@ -956,6 +1000,187 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('storage', e => { if (HOTEL && e.key === HOTELS.KEY_RATES && currentSection === 'Habitaciones') renderRates(); });
 
     // ============================================================
+    // LIMPIEZA (HOUSEKEEPING): sucia → limpiando → limpia → inspeccionada
+    // ============================================================
+    const HK_ACTION = { sucia: 'Sucia', limpiando: 'Limpieza', limpia: 'Limpia', inspeccionada: 'Inspección' };
+    function setHk(room, hk, reason = '') {
+        const prev = room.hk;
+        if (prev === hk) return;
+        room.hk = hk; room.clean = isCleanHk(hk);
+        room.hkAt = new Date().toISOString(); room.hkBy = actor();
+        logEvent('Limpieza', HK_ACTION[hk], `Habitación ${room.number}`, `${HK_NAMES[prev] || '—'} → ${HK_NAMES[hk]}${reason ? ` · ${reason}` : ''}`);
+    }
+    // Qué pasa hoy con la habitación: define la prioridad de limpieza.
+    function roomToday(room) {
+        const today = iso(0);
+        if (room.status === 'Mantenimiento') return { key: 'maint', label: 'En mantenimiento', rank: 4 };
+        const blk = blockOn(room, today, addDays(today, 1));
+        if (blk) return { key: 'blocked', label: `Bloqueada · ${blk.reason}`, rank: 4 };
+        const arrival = reservationsData.find(r => r.roomId === room.id && r.status !== 'cancelled' && r.checkin === today && !r.checkedIn);
+        const stay = reservationsData.find(r => r.roomId === room.id && inHouse(r));
+        if (arrival) return { key: 'arrive', label: `Llega hoy · ${guestOf(arrival).name}`, rank: 0 };
+        if (stay && stay.checkout <= today) return { key: 'out', label: `Sale hoy · ${guestOf(stay).name}`, rank: 1 };
+        if (stay) return { key: 'in', label: `Ocupada · ${guestOf(stay).name}`, rank: 2 };
+        return { key: 'free', label: 'Libre', rank: 3 };
+    }
+    const hkSince = room => room.hkAt ? `${fmtTime(new Date(room.hkAt))}${room.hkBy ? ` · ${room.hkBy}` : ''}` : '';
+    const HK_NEXT = {
+        sucia: ['limpiando', 'Empezar limpieza'],
+        limpiando: ['limpia', 'Terminar limpieza'],
+        limpia: ['inspeccionada', 'Inspeccionar'],
+    };
+    function hkCard(room) {
+        const t = roomToday(room), next = HK_NEXT[room.hk];
+        const canNext = next && (room.hk !== 'limpia' || can('inspect'));
+        const main = canNext ? `<button type="button" class="btn-stay hk-next" data-hk-room="${room.id}" data-hk="${next[0]}">${next[1]}</button>`
+            : room.hk === 'limpia' ? '<span class="hk-wait">Esperando inspección</span>' : room.hk === 'inspeccionada' ? '<span class="hk-wait ok">Lista para el huésped</span>' : '';
+        const back = room.hk !== 'sucia' ? `<button type="button" class="hk-back" data-hk-room="${room.id}" data-hk="sucia">Marcar sucia</button>` : '';
+        const since = hkSince(room);
+        return `<article class="hk-card ${t.key}" aria-label="Habitación ${esc(room.number)}">
+            <div class="hk-card-top"><strong>${esc(room.number)}</strong><small>${esc(roomInfo(room).name || room.type)}</small></div>
+            <p class="hk-today ${t.key}">${esc(t.label)}</p>
+            ${since ? `<p class="hk-since">Desde las ${esc(since)}</p>` : ''}
+            <div class="hk-card-actions">${main}${back}</div>
+        </article>`;
+    }
+    function renderHousekeeping() {
+        const rooms = [...roomsData].sort((a, b) => roomToday(a).rank - roomToday(b).rank || a.number.localeCompare(b.number, 'es', { numeric: true }));
+        const count = hk => roomsData.filter(r => r.hk === hk).length;
+        const late = roomsData.filter(r => roomToday(r).key === 'arrive' && !r.clean);
+        $('hk-kpis').innerHTML = [['sucia', 'Por limpiar'], ['limpiando', 'Limpiando'], ['limpia', 'Esperando inspección'], ['inspeccionada', 'Listas']]
+            .map(([k, l]) => `<div class="hk-kpi ${k}"><strong>${count(k)}</strong><span>${l}</span></div>`).join('');
+        $('hk-alert').hidden = !late.length;
+        $('hk-alert').textContent = late.length ? `Llegan hoy y todavía no están limpias: ${late.map(r => r.number).join(', ')}. Empezá por esas.` : '';
+        $('hk-board').innerHTML = HK_STATES.map(k => {
+            const list = rooms.filter(r => r.hk === k);
+            return `<section class="hk-col ${k}" aria-label="${HK_NAMES[k]}"><h4><i class="hk-dot ${k}"></i>${HK_NAMES[k]}<span>${list.length}</span></h4>${list.map(hkCard).join('') || '<p class="hk-empty">Ninguna</p>'}</section>`;
+        }).join('');
+    }
+    $('hk-board').addEventListener('click', e => {
+        const b = e.target.closest('[data-hk-room]');
+        if (!b) return;
+        const room = roomsData.find(r => r.id === b.dataset.hkRoom);
+        if (!room) return;
+        const hk = b.dataset.hk;
+        if (hk === 'inspeccionada' && !can('inspect')) return;
+        setHk(room, hk);
+        render();
+        const msg = { limpiando: `Limpieza de la habitación ${room.number} en curso.`, limpia: `Habitación ${room.number} limpia. Falta la inspección.`, inspeccionada: `Habitación ${room.number} inspeccionada y lista.`, sucia: `Habitación ${room.number} marcada como sucia.` }[hk];
+        showToast(msg, hk === 'sucia' ? 'info' : 'success');
+    });
+
+    // ============================================================
+    // BLOQUEOS POR FECHAS: la habitación no se vende ni acá ni en RoomBooking
+    // ============================================================
+    const lastNight = b => addDays(b.to, -1);
+    const BLOCK_REASONS = ['Mantenimiento', 'Remodelación', 'Uso propio', 'Evento privado', 'Otro'];
+    let editingBlock = null; // { roomId, id }
+    function renderBlocks() {
+        const today = iso(0);
+        const list = roomsData.flatMap(room => (room.blocks || []).filter(b => b.to > today).map(b => ({ room, b }))).sort((x, y) => x.b.from.localeCompare(y.b.from));
+        $('btn-add-block').hidden = !can('rooms');
+        const acts = can('rooms');
+        $('blocks-list').innerHTML = `<table class="crud-table"><thead><tr><th>Habitación</th><th>Fechas</th><th>Noches</th><th>Motivo</th>${acts ? '<th>Acciones</th>' : ''}</tr></thead><tbody>${list.length ? list.map(({ room, b }) => `<tr data-block="${esc(b.id)}" data-room="${room.id}">
+            <td><strong>${esc(room.number)}</strong><span class="cell-subtext">${esc(room.type)}</span></td>
+            <td>${fmtDate(b.from)} → ${fmtDate(lastNight(b))}${b.from <= today ? '<span class="cell-subtext">En curso</span>' : ''}</td>
+            <td>${daysBetween(b.from, b.to)}</td>
+            <td><span class="badge-status room-maint">${esc(b.reason)}</span>${b.note ? `<span class="cell-subtext">${esc(b.note)}</span>` : ''}</td>
+            ${acts ? `<td><div class="action-buttons"><button class="btn-icon" data-block-act="edit" aria-label="Editar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg></button><button class="btn-icon delete" data-block-act="delete" aria-label="Quitar bloqueo"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button></div></td>` : ''}
+        </tr>`).join('') : `<tr><td colspan="${acts ? 5 : 4}" class="table-empty">No hay habitaciones bloqueadas.</td></tr>`}</tbody></table>`;
+    }
+    $('blocks-list').addEventListener('click', async e => {
+        const b = e.target.closest('[data-block-act]');
+        if (!b || !can('rooms')) return;
+        const tr = b.closest('tr'), room = roomsData.find(r => r.id === tr.dataset.room), blk = room && room.blocks.find(x => x.id === tr.dataset.block);
+        if (!blk) return;
+        if (b.dataset.blockAct === 'edit') return openBlock(room, blk);
+        if (!await confirmAction(`La habitación ${room.number} vuelve a estar a la venta del ${fmtDate(blk.from)} al ${fmtDate(lastNight(blk))}.`, { title: '¿Quitar el bloqueo?', okText: 'Quitar bloqueo' })) return;
+        room.blocks = room.blocks.filter(x => x !== blk);
+        logEvent('Habitaciones', 'Desbloqueo', `Habitación ${room.number}`, `${fmtDate(blk.from)} al ${fmtDate(lastNight(blk))} · ${blk.reason}`);
+        render();
+        showToast(`Bloqueo quitado. La habitación ${room.number} se puede reservar otra vez.`);
+    });
+    $('btn-add-block').addEventListener('click', () => openBlock(null, null));
+    function openBlock(room, blk, preset = {}) {
+        const v = blk || { from: preset.from || iso(1), to: addDays(preset.from || iso(1), 2), reason: 'Mantenimiento', note: '' };
+        editingBlock = blk ? { roomId: room.id, id: blk.id } : null;
+        modalMode = 'block';
+        fields.innerHTML = select('input-block-room', 'Habitación', roomsData.map(x => [x.id, `${x.number} — ${x.type}`]), room ? room.id : preset.roomId || roomsData[0]?.id) +
+            row(input('input-block-from', 'Desde', 'date', v.from), input('input-block-to', 'Hasta (último día bloqueado)', 'date', lastNight(v))) +
+            row(select('input-block-reason', 'Motivo', same(BLOCK_REASONS), v.reason), input('input-block-note', 'Nota (opcional)', 'text', v.note || '', 'maxlength="60" placeholder="Pintura, plomería, la usa el dueño…"')) +
+            '<p class="field-hint">Mientras dure el bloqueo la habitación no se puede reservar, ni desde el panel ni en RoomBooking.</p>';
+        showModal(blk ? 'Editar bloqueo' : 'Bloquear fechas', false);
+        btnSubmit.textContent = blk ? 'Guardar bloqueo' : 'Bloquear';
+        $('input-block-room').focus();
+    }
+    function saveBlock() {
+        const val = x => $(x).value.trim();
+        const room = roomsData.find(r => r.id === val('input-block-room')), from = val('input-block-from'), last = val('input-block-to');
+        const errors = {};
+        if (!room) errors['input-block-room'] = 'Seleccione una habitación.';
+        if (!from) errors['input-block-from'] = 'Ingrese la fecha de inicio.';
+        if (!last) errors['input-block-to'] = 'Ingrese el último día.';
+        if (from && last && last < from) errors['input-block-to'] = 'El último día no puede ser antes del primero.';
+        if (from && !editingBlock && from < iso(0)) errors['input-block-from'] = 'No se pueden bloquear fechas pasadas.';
+        const to = last ? addDays(last, 1) : '';
+        if (room && from && to && !Object.keys(errors).length) {
+            const hit = reservationsData.find(r => r.roomId === room.id && r.status !== 'cancelled' && !r.checkedOut && r.checkin < to && from < r.checkout);
+            if (hit) errors['input-block-from'] = `Choca con la reserva de ${guestOf(hit).name} (${fmtDate(hit.checkin)} al ${fmtDate(hit.checkout)}). Movela de habitación primero.`;
+            const other = room.blocks.find(b => !(editingBlock && b.id === editingBlock.id) && b.from < to && from < b.to);
+            if (!hit && other) errors['input-block-from'] = `Ya está bloqueada del ${fmtDate(other.from)} al ${fmtDate(lastNight(other))}.`;
+        }
+        showErrors(errors);
+        if (Object.keys(errors).length) return;
+        const data = { from, to, reason: val('input-block-reason'), note: val('input-block-note') };
+        let blk;
+        if (editingBlock) {
+            const old = roomsData.find(r => r.id === editingBlock.roomId);
+            blk = old.blocks.find(b => b.id === editingBlock.id);
+            if (old !== room) { old.blocks = old.blocks.filter(b => b !== blk); room.blocks.push(blk); }
+            Object.assign(blk, data);
+        } else room.blocks.push(blk = { id: `b-${Date.now().toString(36)}`, ...data });
+        logEvent('Habitaciones', editingBlock ? 'Edición' : 'Bloqueo', `Habitación ${room.number}`, `${fmtDate(from)} al ${fmtDate(last)} · ${data.reason}${data.note ? ` · ${data.note}` : ''}`);
+        modalMode = null; editingBlock = null; btnSubmit.textContent = 'Guardar Cambios';
+        closeModal();
+        render();
+        showToast(`Habitación ${room.number} bloqueada del ${fmtDate(from)} al ${fmtDate(last)}. RoomBooking ya no la ofrece esas noches.`);
+    }
+
+    // ============================================================
+    // ROLES: el menú y los botones cambian según el puesto
+    // ============================================================
+    function applyRole() {
+        const r = role();
+        document.body.dataset.role = ROLE_ID;
+        document.querySelectorAll('.user-role').forEach(el => el.textContent = `${r.name} · ${HOTEL_NAME}`);
+        navButtons.forEach(b => { b.hidden = !r.sections.includes(b.dataset.section); });
+        // Separadores del menú que quedan sin nada debajo.
+        document.querySelectorAll('.menu-section-divider').forEach(d => {
+            let n = d.nextElementSibling, any = false;
+            while (n && !n.classList.contains('menu-section-divider')) { if (n.classList.contains('nav-btn') && !n.hidden) any = true; n = n.nextElementSibling; }
+            d.hidden = !any;
+        });
+        document.querySelectorAll('[data-only]').forEach(el => { el.hidden = !el.dataset.only.split(' ').some(p => can(p)); });
+        const sw = $('role-switch');
+        if (sw) sw.value = ROLE_ID;
+        if (!r.sections.includes(currentSection)) {
+            const first = [...navButtons].find(b => !b.hidden);
+            if (first) first.click();
+        } else {
+            setTimeout(() => updatePill(currentNav(), false), 0);
+            render();
+        }
+    }
+    $('role-switch')?.addEventListener('change', e => {
+        if (!ROLES[e.target.value]) return;
+        ROLE_ID = e.target.value;
+        try { sessionStorage.setItem('roomdesk_demo_role', ROLE_ID); } catch (err) { }
+        logEvent('Usuarios', 'Ingreso', `${USER} entró como ${role().name}`);
+        applyRole();
+        showToast(`Ahora ves el panel como ${role().name}.`, 'info');
+    });
+
+    // ============================================================
     // CHECK-IN, CHECK-OUT Y PAGOS
     // ============================================================
     let modalMode = null, payThenCheckout = false;
@@ -1082,7 +1307,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function finishCheckOut(r) {
         r.checkedOut = new Date().toISOString();
         const room = roomsData.find(x => x.id === r.roomId);
-        if (room) room.clean = false; // queda para limpieza
+        if (room) setHk(room, 'sucia', 'Check-out'); // queda para limpieza
         logEvent('Reservaciones', 'Check-out', DESCRIBE.Reservaciones(r), `Cuenta cerrada: ${money(paidOf(r))} pagado`);
         render();
         if (isOpen()) openDetail(r);
@@ -1155,7 +1380,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 input('input-room-price', 'Precio/Noche (Q)', 'number', v.price, priceAttrs) +
                 // Dos cosas distintas: si se puede ocupar y si está limpia.
                 row(select('input-room-status', 'Estado de la habitación', [['Disponible', 'Disponible'], ['Mantenimiento', 'En mantenimiento']], v.status === 'Mantenimiento' ? 'Mantenimiento' : 'Disponible'),
-                    select('input-room-clean', 'Limpieza de la habitación', [['1', 'Limpia'], ['0', 'Sucia']], v.clean === false ? '0' : '1')) +
+                    select('input-room-clean', 'Limpieza de la habitación', HK_STATES.map(k => [k, HK_NAMES[k]]), HK_STATES.includes(v.hk) ? v.hk : (v.clean === false ? 'sucia' : 'limpia'))) +
                 '<p class="field-hint">"Ocupada" no se elige: sale sola cuando hay un huésped alojado. En mantenimiento la habitación no se puede reservar.</p>',
             'Config. Canal': () =>
                 row(input('input-channel-name', 'Nombre', 'text', v.name), select('input-channel-active', 'Estado', [['1', 'Activo'], ['0', 'Inactivo']], v.active === false ? '0' : '1')),
@@ -1196,7 +1421,7 @@ document.addEventListener('DOMContentLoaded', () => {
         let data;
 
         if (kind() === 'Habitaciones') {
-            data = { number: val('input-room-number'), type: val('input-room-type'), price: num('input-room-price'), status: val('input-room-status'), clean: val('input-room-clean') === '1' };
+            data = { number: val('input-room-number'), type: val('input-room-type'), price: num('input-room-price'), status: val('input-room-status'), hk: val('input-room-clean'), clean: isCleanHk(val('input-room-clean')) };
             need('input-room-number', 'Ingrese el número de habitación.');
             positive('input-room-price');
             if (roomsData.some(r => r.id !== id && r.number.toLowerCase() === data.number.toLowerCase())) errors['input-room-number'] = 'Ya existe una habitación con ese número.';
@@ -1236,6 +1461,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 const clash = reservationsData.find(r => r.id !== id && r.roomId === data.roomId && r.status !== 'cancelled' && data.checkin < r.checkout && r.checkin < data.checkout);
                 if (clash) errors['input-room'] = `Ya está reservada del ${fmtDate(clash.checkin)} al ${fmtDate(clash.checkout)}.`;
             }
+            const blocked = room && data.status !== 'cancelled' && !errors['input-checkout'] && data.checkin && data.checkout && blockOn(room, data.checkin, data.checkout);
+            if (blocked && !errors['input-room']) errors['input-room'] = `Está bloqueada del ${fmtDate(blocked.from)} al ${fmtDate(lastNight(blocked))} (${blocked.reason}).`;
         }
         return [data, errors];
     }
@@ -1258,6 +1485,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (modalMode === 'payment') return savePayment();
         if (modalMode === 'rate') return saveRate();
         if (modalMode === 'cancel') return saveCancel();
+        if (modalMode === 'block') return saveBlock();
         const id = recordIdInput.value;
         const [data, errors] = readForm(id);
         showErrors(errors);
@@ -1274,7 +1502,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (toCancel) data.status = prev.status;
         let rec;
         if (id) rec = Object.assign(list.find(r => r.id === id), data);
-        else list.push(rec = { id: newId('n'), ...data });
+        else list.push(rec = { id: newId('n'), ...(k === 'Habitaciones' ? { blocks: [] } : {}), ...data });
+        if (k === 'Habitaciones' && (!prev || prev.hk !== rec.hk)) { rec.hkAt = new Date().toISOString(); rec.hkBy = actor(); }
         // Si una reserva cambia de habitación, sus consumos la acompañan.
         if (k === 'Reservaciones') billingData.forEach(b => { if (b.resId === rec.id) b.roomId = rec.roomId; });
         if (prev) {
@@ -1886,7 +2115,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // 9. INICIO
     // ============================================================
     renderSavedReports();
-    render();
+    applyRole();
     const webPending = reservationsData.filter(r => r.webCode && r.status === 'pending').length;
-    if (webPending) setTimeout(() => showToast(`Tenés ${webPending} ${webPending === 1 ? 'reserva web pendiente' : 'reservas web pendientes'} de confirmar.`, 'info', 5000), 900);
+    if (webPending && can('front')) setTimeout(() => showToast(`Tenés ${webPending} ${webPending === 1 ? 'reserva web pendiente' : 'reservas web pendientes'} de confirmar.`, 'info', 5000), 900);
 });

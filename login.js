@@ -291,6 +291,7 @@ loginForm.addEventListener('submit', (e) => {
     sessionStorage.setItem('roomdesk_demo_session', '1');
     sessionStorage.setItem('roomdesk_demo_hotel', account.hotel);
     sessionStorage.setItem('roomdesk_demo_user', account.user);
+    sessionStorage.setItem('roomdesk_demo_role', document.querySelector('input[name="demo-role"]:checked')?.value || 'admin');
   } catch (err) { }
   uncoverEyes();
   showLoginSuccess(`${account.user} · ${account.name}`);

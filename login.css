@@ -1054,3 +1054,12 @@ body.light-mode #loginForm {
 
 /* Botón ES | EN junto al del tema */
 .lang-toggle-login { position: absolute; top: calc(24px + env(safe-area-inset-top)); right: calc(74px + env(safe-area-inset-right)); z-index: 10; background: var(--glass-bg) !important; border-color: var(--glass-border) !important; color: var(--text-main) !important; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+
+/* Rol con el que se entra a la demo */
+.dh-roles { border: 0; margin: 8px 0 0; padding: 8px 0 0; border-top: 1px solid var(--glass-border); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dh-roles legend { float: left; margin-right: 4px; font-size: .78rem; font-weight: 600; opacity: .8; padding: 0; }
+.dh-roles label { cursor: pointer; }
+.dh-roles input { position: absolute; opacity: 0; pointer-events: none; }
+.dh-roles span { display: inline-block; text-transform: none; letter-spacing: 0; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--glass-border); font-size: .78rem; transition: background .2s, color .2s; }
+.dh-roles input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+.dh-roles input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
