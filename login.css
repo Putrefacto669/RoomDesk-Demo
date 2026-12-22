@@ -1051,3 +1051,6 @@ body.light-mode #loginForm {
 .dh-hotel b { font-size: .84rem; }
 .dh-hotel small { font-size: .74rem; opacity: .75; }
 .dh-list code { font: 600 .8rem ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); white-space: nowrap; }
+
+/* Botón ES | EN junto al del tema */
+.lang-toggle-login { position: absolute; top: calc(24px + env(safe-area-inset-top)); right: calc(74px + env(safe-area-inset-right)); z-index: 10; background: var(--glass-bg) !important; border-color: var(--glass-border) !important; color: var(--text-main) !important; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }

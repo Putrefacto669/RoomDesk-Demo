@@ -225,7 +225,7 @@ document.addEventListener('DOMContentLoaded', () => {
             btn.classList.add('active');
             btn.setAttribute('aria-current', 'page');
             updatePill(btn);
-            currentSection = btn.querySelector('span').textContent.trim();
+            currentSection = btn.dataset.section || btn.querySelector('span').textContent.trim();
             render();
         });
     });
@@ -1365,7 +1365,7 @@ document.addEventListener('DOMContentLoaded', () => {
         closeSearch();
         searchInput.value = '';
         searchInput.blur();
-        [...navButtons].find(b => b.querySelector('span').textContent.trim() === hit.section)?.click();
+        [...navButtons].find(b => (b.dataset.section || b.querySelector('span').textContent.trim()) === hit.section)?.click();
         const row = tableBody.querySelector(`tr[data-record-id="${hit.id}"]`);
         if (row) {
             row.classList.remove('row-flash'); void row.offsetWidth; row.classList.add('row-flash');

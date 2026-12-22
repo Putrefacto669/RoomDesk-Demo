@@ -1,0 +1,171 @@
+// Inglés de la demo de RoomDesk: login, panel, fichas, historial, validaciones y PDF.
+(function () {
+  if (!window.RD_I18N) return;
+  const T = s => RD_I18N.tr(s);
+  const pl = (k, one, many) => (String(k) === '1' ? one : many);
+  RD_I18N.add({
+    // ---------- Login ----------
+    'Entrar a la demo · RoomDesk': 'Sign in to the demo · RoomDesk',
+    'Versión de prueba de RoomDesk, sistema de gestión hotelera. Entre con usuario admin y clave 1234.': 'RoomDesk trial version, a hotel management system. Sign in with user admin and password 1234.',
+    'Volver a RoomDesk': 'Back to RoomDesk', 'Cambiar tema de color': 'Change color theme', 'Cambiar entre tema claro y oscuro': 'Switch between light and dark theme',
+    'Sistema de gestión hotelera': 'Hotel management system', 'Administre su propiedad, reservas': 'Manage your property, bookings',
+    'y canales de venta desde un solo lugar.': 'and sales channels from one place.', 'Reservas en tiempo real': 'Real-time bookings',
+    'Gantt visual · llegadas · salidas · in-house': 'Visual Gantt · arrivals · departures · in-house', 'Multi-propiedad': 'Multi-property',
+    '4 hoteles de ejemplo: Lanquín, Antigua, Atitlán y Petén': '4 sample hotels: Lanquín, Antigua, Atitlán and Petén',
+    'Conexión con Booking.com y Airbnb': 'Booking.com and Airbnb connection', 'Próximamente': 'Coming soon', 'Todavía no disponible en esta versión': 'Not available in this version yet',
+    'El yeti de RoomDesk': 'The RoomDesk yeti', 'Usuario': 'User', 'Contraseña': 'Password', 'Mostrar contraseña': 'Show password', 'Ocultar contraseña': 'Hide password',
+    'Iniciar sesión': 'Sign in', 'Demo: cada hotel tiene su cuenta': 'Demo: each hotel has its own account', 'Usar': 'Use',
+    '¿Olvidó su contraseña o necesita ayuda?': 'Forgot your password or need help?', '¿Le interesa RoomDesk para su hotel?': 'Interested in RoomDesk for your hotel?',
+    'Escríbanos por WhatsApp': 'Message us on WhatsApp', 'Vea los paquetes y precios': 'See plans and pricing', 'Iniciando sesión...': 'Signing in...',
+    'Por favor complete todos los campos': 'Please fill in all fields', 'Usuario o contraseña incorrectos': 'Wrong user or password',
+    // ---------- Panel: estructura ----------
+    'RoomDesk — Panel de administración hotelera. Gestiona reservaciones, huéspedes y habitaciones desde un solo lugar.': 'RoomDesk — Hotel management dashboard. Manage bookings, guests and rooms from one place.',
+    'Abrir menú': 'Open menu', 'Cerrar menú': 'Close menu', 'Navegación principal': 'Main navigation', 'Demo': 'Demo', 'Dashboard': 'Dashboard',
+    'Reservaciones': 'Bookings', 'Consumo': 'Charges', 'Administrador': 'Administrator', 'Cerrar sesión': 'Sign out', 'Cerrar Sesión': 'Sign Out',
+    'Bienvenido de nuevo, Administrador': 'Welcome back, Administrator', 'Aquí tienes el resumen del día.': 'Here’s today’s summary.', 'Modo demo': 'Demo mode',
+    'Buscar huésped, habitación, reserva o consumo': 'Search guest, room, booking or charge', 'Buscar en reservaciones, huéspedes, habitaciones y consumos': 'Search bookings, guests, rooms and charges',
+    'Resultados de la búsqueda': 'Search results', 'Añadir Registro': 'Add Record', 'Resumen de métricas': 'Metrics summary',
+    'Ocupación hoy': 'Occupancy today', 'Llegadas hoy': 'Arrivals today', 'Salidas hoy': 'Departures today', 'Ingresos del mes': 'Revenue this month',
+    'Calendario de ocupación': 'Occupancy calendar', 'Semana anterior': 'Previous week', 'Semana siguiente': 'Next week',
+    'Alojado': 'In-house', 'Finalizada': 'Finished', 'Hab. sucia': 'Dirty room', 'Haz clic en un día libre para crear una reserva': 'Click a free day to create a booking',
+    'Generador de reportes': 'Report generator', 'Generador de Reportes': 'Report Generator', 'Selecciona el tipo de reporte y el período': 'Choose the report type and period',
+    'Tipo de Reporte': 'Report Type', 'Ocupación': 'Occupancy', 'Ingresos': 'Revenue', 'Canales': 'Channels', 'Desde': 'From', 'Hasta': 'To',
+    'Generar PDF': 'Generate PDF', 'Vista Previa': 'Preview', 'Reportes Generados': 'Generated Reports', 'Nombre': 'Name', 'Período': 'Period', 'Fecha': 'Date',
+    'Tamaño': 'Size', 'Acciones': 'Actions', 'No hay reportes generados': 'No reports generated', 'Canales de reserva': 'Booking channels', 'Añadir canal': 'Add channel',
+    'Idioma': 'Language', 'Cuentas abiertas': 'Open tabs', 'Huéspedes alojados hoy y lo que llevan consumido.': 'Guests staying today and what they’ve spent so far.',
+    'Tipo de cambio': 'Exchange rate', 'por US$1': 'per US$1', 'Actividad Reciente': 'Recent Activity', 'Filtrar movimientos por tipo': 'Filter activity by type',
+    'Gestión de Registro': 'Record Management', 'Cerrar': 'Close', 'Editar': 'Edit', 'Guardar Cambios': 'Save Changes', '¿Eliminar registro?': 'Delete record?',
+    'Esta acción no se puede deshacer.': 'This can’t be undone.', 'Cancelar': 'Cancel', 'Sí, eliminar': 'Yes, delete', 'Eliminar': 'Delete',
+    // ---------- Panel: secciones y tablas ----------
+    'Resumen de ocupación para hoy.': 'Today’s occupancy summary.', 'Movimientos de hoy': 'Today’s activity', 'No hay entradas, salidas ni huéspedes alojados hoy.': 'No arrivals, departures or in-house guests today.',
+    'Movimiento': 'Activity', 'Habitación, fechas, precio y canal.': 'Room, dates, price and channel.', 'No hay reservaciones.': 'No bookings.', 'Check-In / Out': 'Check-In / Out',
+    'Precio': 'Price', 'Contacto': 'Contact', 'Registro de nombre, documento, correo y teléfono.': 'Name, ID, email and phone records.', 'No hay huéspedes registrados.': 'No guests registered.',
+    'Correo Electrónico': 'Email', 'Inventario, tarifas y disponibilidad.': 'Inventory, rates and availability.', 'No hay habitaciones registradas.': 'No rooms registered.',
+    'Como la ve el huésped': 'As the guest sees it', 'Precio Base': 'Base Price', 'Estado de la habitación': 'Room status', 'Limpieza de la habitación': 'Room housekeeping',
+    'Gastos adicionales y minibar.': 'Extra charges and minibar.', 'No hay consumos registrados.': 'No charges recorded.', 'Importe': 'Amount',
+    'Canales por los que llegan las reservas.': 'Channels bookings come through.', 'No hay canales configurados.': 'No channels set up.',
+    'Reportes en PDF y canales de reserva.': 'PDF reports and booking channels.', 'Todo lo que se hizo en el panel, separado por tipo.': 'Everything done in the dashboard, sorted by type.',
+    'Historial de movimientos': 'Activity history', 'No hay movimientos de este tipo.': 'No activity of this type.', 'Fecha y hora': 'Date and time', 'Detalle': 'Detail',
+    'Sin llegadas hoy': 'No arrivals today', 'Sin salidas hoy': 'No departures today', 'Sale hoy': 'Leaves today', 'Entra hoy': 'Arrives today', 'Entrada hoy': 'Arrival today', 'Salida hoy': 'Departure today',
+    'Marcar como limpia': 'Mark as clean', 'Marcar como sucia': 'Mark as dirty', 'por noche': 'per night', 'por cama': 'per bed', 'Por cama': 'Per bed',
+    'Activo': 'Active', 'Inactivo': 'Inactive', 'Todos': 'All', 'Usuarios': 'Users', 'Config. Canal': 'Channel Setup',
+    'Alta': 'Added', 'Edición': 'Edited', 'Baja': 'Deleted', 'Ingreso': 'Sign-in', 'Salida': 'Check-out', 'Voucher': 'Voucher',
+    'Turno de la mañana': 'Morning shift', 'Fin del turno': 'End of shift', 'Huésped web': 'Web guest', 'desde este navegador': 'from this browser',
+    'pagada en línea (prueba)': 'paid online (test)', 'paga al llegar': 'pays on arrival', 'Estado: cancelada por el huésped desde la web': 'Status: cancelled by the guest on the web',
+    'Nueva reserva web': 'New web booking', 'Estado': 'Status', 'Limpieza': 'Housekeeping', 'Entrada': 'Check-in', 'Tarifa': 'Rate', 'Canal': 'Channel', 'Correo': 'Email',
+    'Número': 'Number', 'Tipo': 'Type', 'Estadía': 'Stay', 'Concepto': 'Item', 'Categoría': 'Category', 'Monto': 'Amount', 'Documento': 'ID document', 'Teléfono': 'Phone',
+    'En servicio': 'In service', 'Minibar': 'Minibar', 'Restaurante': 'Restaurant', 'Actividades': 'Activities', 'Servicios': 'Services',
+    'Cerveza Gallo x4': '4 Gallo beers', 'Desayuno Continental': 'Continental breakfast', 'Tour Volcán Pacaya': 'Pacaya Volcano tour', 'Lavandería': 'Laundry',
+    'Desayuno chapín x2': '2 Guatemalan breakfasts', 'Tour de café en finca': 'Coffee farm tour', 'Kayak por el lago': 'Lake kayaking', 'Clase de yoga': 'Yoga class',
+    'Tour al amanecer en Tikal': 'Tikal sunrise tour', 'Lancha por el lago': 'Boat ride on the lake',
+    'No se pueden crear reservas en fechas pasadas.': 'You can’t create bookings on past dates.',
+    'Este huésped tiene reservaciones. Eliminalas primero.': 'This guest has bookings. Delete them first.',
+    'Esta reservación tiene consumos cargados. Elimínelos primero.': 'This booking has charges. Delete them first.',
+    'Esta habitación tiene reservaciones o consumos. Elimínelos primero.': 'This room has bookings or charges. Delete them first.',
+    'Este canal tiene reservaciones. Puede marcarlo como inactivo.': 'This channel has bookings. You can mark it as inactive.',
+    'Registro eliminado': 'Record deleted', 'Cambios guardados': 'Changes saved', 'Registro añadido': 'Record added', '¿Estás seguro?': 'Are you sure?',
+    'Los cambios que hizo en la demo se van a perder.': 'The changes you made in the demo will be lost.', '¿Cerrar sesión?': 'Sign out?',
+    // ---------- Fichas y formularios ----------
+    'Ficha de Reservación': 'Booking Details', 'Check-In': 'Check-In', 'Check-Out': 'Check-Out', 'Tarifa por Noche': 'Rate per Night', 'Código RoomBooking': 'RoomBooking code',
+    'Ficha del Huésped': 'Guest Details', 'Nombre Completo': 'Full Name', 'Género': 'Gender', 'Ninguna': 'None', 'Masculino': 'Male', 'Femenino': 'Female', 'Prefiero no decirlo': 'Prefer not to say',
+    'Ficha de Habitación': 'Room Details', 'Nombre para el huésped': 'Name for guests', 'Tipología': 'Room type', 'Capacidad': 'Capacity', 'Camas': 'Beds',
+    'Comodidades': 'Amenities', 'Descripción': 'Description', 'En RoomBooking': 'On RoomBooking', 'Ver cómo la ve el huésped': 'See it as the guest does',
+    'Ficha del Canal': 'Channel Details', 'Detalle del Consumo': 'Charge Details', 'No hay habitaciones ocupadas hoy para cargarles consumos.': 'No rooms are occupied today to add charges to.',
+    'Precio/Noche (Q)': 'Price/Night (Q)', 'Otro': 'Other', 'Pasaporte': 'Passport', 'DPI': 'National ID (DPI)', 'Número de documento (opcional)': 'Document number (optional)',
+    'País': 'Country', 'Teléfono (opcional)': 'Phone (optional)', 'Habitación ocupada': 'Occupied room', 'Monto (Q)': 'Amount (Q)', 'Editar Registro': 'Edit Record',
+    'Nueva Reservación': 'New Booking', 'Selecciona...': 'Select...', 'Huésped': 'Guest', 'Precio por Noche': 'Price per Night',
+    'Solo aparecen las habitaciones con huésped alojado hoy.': 'Only rooms with a guest staying today show up.',
+    '"Ocupada" no se elige: sale sola cuando hay un huésped alojado. En mantenimiento la habitación no se puede reservar.': '"Occupied" isn’t chosen: it shows up on its own when a guest is staying. Under maintenance the room can’t be booked.',
+    'Ingrese un monto mayor que cero.': 'Enter an amount greater than zero.', 'Ingrese el número de habitación.': 'Enter the room number.',
+    'Ya existe una habitación con ese número.': 'A room with that number already exists.', 'Seleccione una habitación ocupada.': 'Select an occupied room.',
+    'Ingrese el concepto.': 'Enter the item.', 'Ingrese la fecha.': 'Enter the date.', 'Ingrese el nombre del canal.': 'Enter the channel name.',
+    'Ya existe un canal con ese nombre.': 'A channel with that name already exists.', 'Use de 4 a 20 letras o números.': 'Use 4 to 20 letters or numbers.',
+    'Ingrese el nombre.': 'Enter the name.', 'Ingrese un correo válido.': 'Enter a valid email.', 'Escriba solo el número: el código ya lo pone el país.': 'Enter just the number: the country sets the code.',
+    'Ingrese un teléfono válido (de 6 a 12 dígitos).': 'Enter a valid phone (6 to 12 digits).', 'Seleccione un huésped.': 'Select a guest.', 'Seleccione una habitación.': 'Select a room.',
+    'Ingrese la fecha de entrada.': 'Enter the check-in date.', 'Seleccione un canal.': 'Select a channel.', 'Ingrese la fecha de salida.': 'Enter the check-out date.',
+    'La salida debe ser posterior a la entrada.': 'Check-out must be after check-in.',
+    // ---------- Reportes y PDF ----------
+    'Otros': 'Other', 'Reservaciones con entrada dentro del período. El total no incluye las canceladas.': 'Bookings with check-in within the period. The total excludes cancelled ones.',
+    'Hab.': 'Room', 'Noches*': 'Nights*', 'Total*': 'Total*', 'Confirmadas': 'Confirmed', 'Pendientes': 'Pending', 'Valor total': 'Total value',
+    'Noches con reservación confirmada dentro del período.': 'Nights with a confirmed booking within the period.', 'Noches ocupadas*': 'Occupied nights*', 'Noches del período*': 'Nights in period*',
+    'Ocupación*': 'Occupancy*', 'Ocupación promedio': 'Average occupancy', 'Noches ocupadas': 'Occupied nights', 'Noches disponibles': 'Available nights',
+    'Huéspedes con estadías dentro del período.': 'Guests with stays within the period.', 'Estadías*': 'Stays*', 'Estadías': 'Stays', 'Estadías por huésped': 'Stays per guest',
+    'Reservaciones confirmadas con entrada dentro del período, por canal.': 'Confirmed bookings with check-in within the period, by channel.', 'Reservaciones*': 'Bookings*',
+    'Participación*': 'Share*', 'Hospedaje*': 'Lodging*', 'Hospedaje': 'Lodging', 'Noches': 'Nights', 'Canal principal': 'Top channel',
+    'Consumos registrados dentro del período.': 'Charges recorded within the period.', 'Monto*': 'Amount*', 'Total consumido': 'Total spent', 'Consumo promedio': 'Average charge',
+    'Consumo por categoría': 'Charges by category', 'Reservaciones confirmadas, por fecha de entrada, más consumos del período.': 'Confirmed bookings, by check-in date, plus charges in the period.',
+    'Origen': 'Source', 'Ingresos totales': 'Total revenue', 'Ingresos por habitación': 'Revenue by room', 'Elija la fecha inicial y la final.': 'Choose the start and end dates.',
+    'La fecha inicial no puede ser posterior a la final.': 'The start date can’t be after the end date.', 'Demo con datos de ejemplo': 'Demo with sample data',
+    'No hay datos en este período.': 'No data in this period.', 'No se pudo cargar la librería de PDF. Revise su conexión y recargue la página.': 'The PDF library couldn’t load. Check your connection and reload the page.',
+    'VOUCHER DE CONSUMO': 'CHARGES VOUCHER', 'Equivale a': 'Equals', 'Firma del huésped': 'Guest signature', '¡Gracias por su visita!': 'Thank you for your visit!',
+    'Demo de RoomDesk con datos de ejemplo': 'RoomDesk demo with sample data', 'Imprimir voucher': 'Print voucher', 'Sin consumos': 'No charges',
+    'No hay huéspedes alojados hoy.': 'No guests staying today.', 'PDF generado': 'PDF generated', 'Descargar': 'Download',
+    'Reporte de Reservaciones': 'Bookings Report', 'Reporte de Ocupación': 'Occupancy Report', 'Reporte de Huéspedes': 'Guests Report', 'Reporte de Ingresos': 'Revenue Report',
+    'Reporte de Consumos': 'Charges Report', 'Reporte de Canales': 'Channels Report',
+    // ---------- Buscador ----------
+    '¿Qué quiere buscar?': 'What do you want to search?', 'Marque al menos una opción para buscar.': 'Tick at least one option to search.',
+    'Escriba un nombre, número de habitación, correo, teléfono, país o concepto.': 'Type a name, room number, email, phone, country or item.',
+    'Desmarcar todo': 'Untick all', 'Marcar todo': 'Tick all', 'Marque qué quiere buscar': 'Tick what you want to search',
+  }, [
+    [/^RoomDesk — Versión de prueba \((.+)\)$/, 'RoomDesk — Demo ($1)'],
+    [/^Completar con la cuenta de (.+)$/, 'Fill in the account for $1'],
+    [/^¡Bienvenido (.+)!$/, 'Welcome $1!'],
+    [/^Bienvenido, (.+)$/, 'Welcome, $1'],
+    [/^Hasta (\d+) personas?$/, (m, k) => `Up to ${k} ${pl(k, 'guest', 'guests')}`],
+    [/^Habitación (\S+) \((.+)\)$/, (m, n, t) => `Room ${n} (${T(t)})`],
+    [/^Habitación (\S+) marcada como (limpia|sucia)$/, (m, n, c) => `Room ${n} marked as ${c === 'limpia' ? 'clean' : 'dirty'}`],
+    [/^Habitación (\S+)$/, 'Room $1'], [/^Hab\. (\S+)$/, 'Room $1'],
+    [/^(.+) inició sesión$/, '$1 signed in'], [/^(.+) cerró sesión$/, '$1 signed out'],
+    [/^Reserva web (RD-\w+)$/, 'Web booking $1'],
+    [/^(.+) canceló su reserva web \(Hab\. (\S+)\)\.$/, '$1 cancelled their web booking (Room $2).'],
+    [/^(\d+) de (\d+) hab\.$/, '$1 of $2 rooms'], [/^(\d+) en mant\.$/, '$1 under maint.'],
+    [/^Hab\. (.+) sin limpiar$/, 'Room $1 not cleaned'],
+    [/^La habitación (\S+) está en mantenimiento\.$/, 'Room $1 is under maintenance.'],
+    [/^La habitación (\S+) ya está ocupada esa noche por (.+)\. No se pueden guardar dos reservas encima\.$/, 'Room $1 is already taken that night by $2. You can’t save two bookings on top of each other.'],
+    [/^La habitación (\S+) ya está ocupada esa noche\. No se pueden guardar dos reservas encima\.$/, 'Room $1 is already taken that night. You can’t save two bookings on top of each other.'],
+    [/^Total \((\d+) noches?\)$/, (m, k) => `Total (${k} ${pl(k, 'night', 'nights')})`],
+    [/^La estadía va del (\S+) al (\S+)\.$/, 'The stay runs from $1 to $2.'],
+    [/^Ya está reservada del (\S+) al (\S+)\.$/, 'It’s already booked from $1 to $2.'],
+    [/^Reporte de ([^·]+?)$/, (m, x) => `${T(x)} Report`],
+    [/^Generado el (.+)$/, (m, x) => `Generated on ${x.replace(/ a\. ?m\./, ' AM').replace(/ p\. ?m\./, ' PM')}`], [/^Página (\d+) de (\d+)$/, 'Page $1 of $2'],
+    [/^Tipo de cambio de referencia: (Q[\d.]+) por US\$1$/, 'Reference exchange rate: $1 per US$$1'],
+    [/^Total (Q[\d,.]+) · (US\$[\d,.]+) a (Q[\d.]+) por US\$1$/, 'Total $1 · $2 at $3 per US$$1'],
+    [/^Voucher (\S+) listo para imprimir$/, 'Voucher $1 ready to print'],
+    [/^No encontré nada con “(.*)” en lo que marcaste\.$/, 'Found nothing for “$1” in what you ticked.'],
+    [/^Tenés (\d+) reservas? web pendientes? de confirmar\.$/, (m, k) => `You have ${k} web ${pl(k, 'booking', 'bookings')} awaiting confirmation.`],
+    [/^Nueva reserva web: (.+)$/, (m, x) => `New web booking: ${T(x)}`],
+    [/^(\d{1,2}):(\d{2}) ([ap])\. ?m\.$/, (m, h, mi, ap) => `${h}:${mi} ${ap === 'a' ? 'AM' : 'PM'}`],
+    [/^(\d{1,2}) de (\w+) al (\d{1,2}) de (\w+) de (\d{4})$/, (m, d1, m1, d2, m2, y) => `${T(`${d1} de ${m1} de ${y}`).replace(/, \d{4}$/, '')} – ${T(`${d2} de ${m2} de ${y}`)}`],
+    [/^(\d{1,2}) al (\d{1,2}) de (\w+) de (\d{4})$/, (m, d1, d2, mo, y) => T(`${d2} de ${mo} de ${y}`).replace(/ (\d+),/, ` ${d1}–$1,`)],
+    [/^Check-in (\S+)$/, 'Check-in $1'], [/^Check-out (\S+)$/, 'Check-out $1'],
+    [/^Del (\S+) al (\S+)$/, 'From $1 to $2'],
+    [/^(Q[\d,.]+) en consumos$/, '$1 in charges'],
+  ], [
+    [/\b(\d+) noches\b/g, '$1 nights'], [/\b1 noche\b/g, '1 night'], [/\b(\d+) camas\b/g, '$1 beds'],
+    [/\b(\d+) registrados\b/g, '$1 registered'], [/\b1 registrado\b/g, '1 registered'],
+    [/\b(\d+) reservaciones\b/g, '$1 bookings'], [/\b1 reservación\b/g, '1 booking'],
+    [/\b(\d+) habitaciones\b/g, '$1 rooms'], [/\b1 habitación\b/g, '1 room'],
+    [/\b(\d+) consumos\b/g, '$1 charges'], [/\b1 consumo\b/g, '1 charge'],
+    [/ por noche\b/g, ' per night'], [/\bHab\. (\S+)/g, 'Room $1'],
+    [/(\d{2}\/\d{2}(?:\/\d{4})?) al (\d{2}\/\d{2}(?:\/\d{4})?)/g, '$1 to $2'],
+    [/(\d{1,2}:\d{2}) a\. ?m\./g, '$1 AM'], [/(\d{1,2}:\d{2}) p\. ?m\./g, '$1 PM'], [/^Generado el /, 'Generated on '],
+    [/\(confirmada\)/g, '(confirmed)'], [/\(pendiente\)/g, '(pending)'], [/\(cancelada\)/g, '(cancelled)'],
+  ]);
+
+  // Los PDF (reportes y voucher) se dibujan con jsPDF: se traduce lo que se escribe en ellos.
+  // jsPDF arma los métodos en cada documento, así que se envuelven al crearlo ("initialized").
+  function patchPdf() {
+    const J = window.jspdf && window.jspdf.jsPDF;
+    if (!J || J.__rdI18n || !J.API || !J.API.events) return;
+    J.__rdI18n = true;
+    const tx = v => (Array.isArray(v) ? v.map(T) : T(v));
+    J.API.events.push(['initialized', function () {
+      const doc = this, text = doc.text, split = doc.splitTextToSize, props = doc.setProperties;
+      if (text) doc.text = function (t, ...a) { return text.call(this, tx(t), ...a); };
+      if (split) doc.splitTextToSize = function (t, ...a) { return split.call(this, T(t), ...a); };
+      if (props) doc.setProperties = function (p) { return props.call(this, p && p.title ? { ...p, title: T(p.title) } : p); };
+    }]);
+  }
+  patchPdf();
+  document.addEventListener('DOMContentLoaded', patchPdf);
+})();

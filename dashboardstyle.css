@@ -2638,3 +2638,15 @@ tr.row-flash td { animation: row-flash 2.4s ease-out; }
 .room-thumb { width: 46px; height: 36px; border-radius: 8px; object-fit: cover; flex: none; background: var(--divider); }
 .room-photo img { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 14px; }
 .perk { display: inline-block; margin: 0 4px 4px 0; padding: 3px 10px; border-radius: 99px; background: var(--input-bg); border: 1px solid var(--divider); font-size: 12px; font-weight: 600; }
+
+/* Idioma ES | EN */
+.lang-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 6px 10px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-sub); }
+.lang-mobile { margin-right: 6px; }
+@media (min-width: 1025px) { .lang-mobile { display: none !important; } }
+@media (max-width: 480px) {
+    .mobile-header .demo-pill { display: none; }
+    .lang-mobile { margin-right: 2px; }
+}
+
+/* Los círculos decorativos del fondo no deben ensanchar la página en el celular */
+html { overflow-x: clip; }
