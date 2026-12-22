@@ -1132,7 +1132,7 @@ body {
    ========================================================================== */
 @media (max-width: 768px) {
     .dashboard-container {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         height: 100%;
     }
 
@@ -2887,3 +2887,22 @@ html { overflow-x: clip; }
 /* ---------- Guardado de la demo ---------- */
 .demo-save { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 6px 0; font-size: 11px; color: var(--text-sub); }
 .demo-save .link-btn { font-size: 11.5px; color: var(--danger-color); }
+
+/* Cabecera móvil angosta: el logo se achica en lugar de quedar cortado por el botón de idioma. */
+.mobile-header .header-title { min-width: 0; }
+@media (max-width: 400px) {
+    .mobile-header .header-title h1 { font-size: 19px; gap: 6px; }
+    .mobile-header .header-title h1 img { height: 28px; }
+    .mobile-header .header-actions { gap: 6px; }
+}
+@media (max-width: 340px) { .mobile-header .header-title h1 span { display: none; } }
+
+/* Botones de paso (limpieza, mensajes): en oscuro --icon-active es celeste y el texto blanco no se lee. */
+[data-theme="dark"] .btn-stay.hk-next { background: #2f6f99; color: #fff; }
+[data-theme="dark"] .hk-col.limpia .btn-stay.hk-next { background: #3f6b47; color: #fff; }
+.badge-status.hk-inspected { color: #2f5a37; }
+[data-theme="dark"] .badge-status.hk-inspected { color: var(--success-color); }
+
+/* Foco visible con teclado en todo el panel (los estilos propios de cada control siguen mandando). */
+:where(button, a[href], select, input, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible { outline: 2px solid var(--icon-active); outline-offset: 2px; }
+.report-type-group select:focus-visible, .date-range-group input:focus-visible { border-color: var(--icon-active); box-shadow: 0 0 0 3px rgba(74, 130, 165, 0.25); }

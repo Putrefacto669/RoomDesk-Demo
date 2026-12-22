@@ -227,6 +227,8 @@
     [/^Guardado (\S+) (.+)$/, (m, d, t) => `Saved ${d} ${T(t)}`],
     [/^Seguís donde lo dejaste \((\S+) (.+)\)\.$/, (m, d, t) => `Picking up where you left off (${d} ${T(t)}).`], [/^Seguís donde lo dejaste\.$/, 'Picking up where you left off.'],
     [/^Se borran las reservas, pagos, cierres y demás cambios de (.+) en este navegador, también las reservas hechas en RoomBooking para este hotel\. Vuelven los datos de ejemplo\.$/, 'This deletes the bookings, payments, closes and other changes for $1 in this browser, including bookings made on RoomBooking for this hotel. The sample data comes back.'],
+    [/^Habitación (\S+): (\S+)\. Marcar como (limpia|sucia)$/, (m, n, st, to) => `Room ${n}: ${T(st.charAt(0).toUpperCase() + st.slice(1)).toLowerCase()}. ${to === 'limpia' ? 'Mark as clean' : 'Mark as dirty'}`],
+    [/^Foto de referencia: (.+)$/, (m, t) => `Reference photo: ${T(t)}`],
     [/^Desde las (.+)$/, (m, t) => `Since ${T(t)}`],
     [/^Llegan hoy y todavía no están limpias: (.+)\. Empezá por esas\.$/, 'Arriving today and still not clean: $1. Start with those.'],
     [/^Limpieza de la habitación (\S+) en curso\.$/, 'Room $1 is being cleaned.'],

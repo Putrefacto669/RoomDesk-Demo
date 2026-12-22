@@ -326,9 +326,18 @@ password.addEventListener('keydown', (e) => {
   if (!videos.length) return;
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   const apply = () => videos.forEach(v => {
-    if (reduce.matches) v.pause();
+    if (reduce.matches || !v.src) v.pause();
     else v.play().catch(() => {});
   });
-  apply();
+  // Una sola descarga para los dos videos. Con "ahorro de datos" se queda la foto fija.
+  const src = document.querySelector('[data-src]')?.dataset.src;
+  const saveData = navigator.connection && navigator.connection.saveData;
+  if (src && !saveData) {
+    fetch(src).then(r => (r.ok ? r.blob() : Promise.reject())).then(blob => {
+      const url = URL.createObjectURL(blob);
+      videos.forEach(v => { v.src = url; });
+      apply();
+    }).catch(() => { /* sin video: queda el póster */ });
+  }
   reduce.addEventListener?.('change', apply);
 })();

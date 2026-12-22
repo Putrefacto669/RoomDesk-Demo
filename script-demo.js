@@ -278,14 +278,18 @@ document.addEventListener('DOMContentLoaded', () => {
             $('confirm-message').textContent = message;
             $('confirm-title').textContent = title;
             $('confirm-ok').textContent = okText;
+            const back = document.activeElement;
             overlay.style.display = 'flex';
             requestAnimationFrame(() => overlay.classList.add('open'));
             $('confirm-cancel').focus();
+            trapFocus(overlay);
 
             closeConfirm = val => {
                 overlay.classList.remove('open');
                 overlay.style.display = 'none';
                 closeConfirm = null;
+                // El foco vuelve a donde estaba (si sigue en pantalla).
+                if (back && document.contains(back) && back.getClientRects().length) back.focus();
                 resolve(val);
             };
             $('confirm-ok').onclick = () => closeConfirm?.(true);
@@ -1004,13 +1008,35 @@ document.addEventListener('DOMContentLoaded', () => {
     // ============================================================
     // 7. VENTANA: FICHA Y FORMULARIOS
     // ============================================================
+    // Teclado: con una ventana abierta, Tab no sale de ella; al cerrarla, el foco vuelve al botón que la abrió.
+    function trapFocus(box) {
+        if (box.dataset.trap) return;
+        box.dataset.trap = '1';
+        box.addEventListener('keydown', e => {
+            if (e.key !== 'Tab') return;
+            const f = [...box.querySelectorAll('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])')].filter(x => !x.disabled && !x.hidden && x.getClientRects().length);
+            if (!f.length) return;
+            const first = f[0], last = f[f.length - 1];
+            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        });
+    }
+    let modalReturn = null;
     function showModal(title, isDetail) {
+        if (!crudModal.classList.contains('open')) modalReturn = document.activeElement;
+        trapFocus(crudModal);
         $('modal-title').textContent = title;
         btnSubmit.hidden = isDetail;
         btnEditDetail.hidden = !isDetail || (['Habitaciones', 'Config. Canal'].includes(kind()) && !can('rooms'));
         crudModal.classList.add('open');
+        // Si nadie puso el foco adentro (fichas de detalle), va al botón de cerrar.
+        requestAnimationFrame(() => { if (!crudModal.contains(document.activeElement)) $('btn-close-modal').focus(); });
     }
-    const closeModal = () => crudModal.classList.remove('open');
+    const closeModal = () => {
+        crudModal.classList.remove('open');
+        const back = modalReturn; modalReturn = null;
+        if (back && document.contains(back) && back.getClientRects().length) back.focus();
+    };
 
     $('btn-close-modal').addEventListener('click', closeModal);
     $('btn-add-record').addEventListener('click', () => openModal());
