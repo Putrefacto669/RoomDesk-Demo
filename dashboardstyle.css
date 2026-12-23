@@ -2933,3 +2933,8 @@ html { overflow-x: clip; }
 #modal-form-fields .check-line input { width: auto; padding: 0; accent-color: var(--icon-active); -webkit-appearance: auto; appearance: auto; }
 .btn-invoice-main { border-color: var(--icon-active) !important; color: var(--icon-active); font-weight: 700; }
 .account-card .account-actions + .account-actions { margin-top: 6px; }
+
+/* ---------- Sin conexión ---------- */
+.header-pills { display: inline-flex; align-items: center; gap: 8px; }
+.offline-pill { padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(255, 159, 10, 0.16); color: var(--warning-color); border: 1px solid rgba(255, 159, 10, 0.4); }
+.offline-pill[hidden] { display: none; }

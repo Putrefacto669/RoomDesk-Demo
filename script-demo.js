@@ -2812,8 +2812,33 @@ document.addEventListener('DOMContentLoaded', () => {
     applyRole();
     renderSaveInfo();
     if (!tourSeen()) setTimeout(startTour, 700);
+    // Sin conexión: la demo sigue funcionando (sw.js guarda sus archivos y los datos están en el navegador).
+    const netPill = $('offline-pill');
+    const netState = (announce) => {
+        const off = navigator.onLine === false;
+        if (netPill) netPill.hidden = !off;
+        if (announce) showToast(off ? 'Sin conexión: la demo sigue funcionando y guarda todo en este navegador. WhatsApp y el correo necesitan internet.' : 'Volvió la conexión.', off ? 'warning' : 'success', off ? 6000 : 3000);
+    };
+    addEventListener('offline', () => netState(true));
+    addEventListener('online', () => netState(true));
+    netState(false);
     if (readSession('roomdesk_demo_reset')) { try { sessionStorage.removeItem('roomdesk_demo_reset'); } catch (e) { } setTimeout(() => showToast('Demo reiniciada: volvieron los datos de ejemplo.', 'info'), 400); }
     else if (restored) setTimeout(() => showToast(`Seguís donde lo dejaste${savedAt ? ` (${fmtDate(toIso(savedAt))} ${fmtTime(savedAt)})` : ''}.`, 'info'), 400);
     const webPending = reservationsData.filter(r => r.webCode && r.status === 'pending').length;
     if (webPending && can('front')) setTimeout(() => showToast(`Tenés ${webPending} ${webPending === 1 ? 'reserva web pendiente' : 'reservas web pendientes'} de confirmar.`, 'info', 5000), 900);
 });
+
+// ==========================================================================
+// MODO SIN CONEXIÓN: registra el service worker (sw.js) y le avisa qué se cargó
+// ==========================================================================
+(function () {
+    if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+    const warm = () => navigator.serviceWorker.ready.then(reg => {
+        const urls = [location.href.split('#')[0], ...performance.getEntriesByType('resource').map(e => e.name)].filter(u => /^https?:/.test(u));
+        reg.active && reg.active.postMessage({ type: 'warm', urls });
+    }).catch(() => {});
+    addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').then(warm).catch(() => {});
+        setTimeout(warm, 8000); // fotos de habitaciones que cargan después
+    });
+})();

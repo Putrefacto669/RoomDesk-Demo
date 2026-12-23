@@ -228,6 +228,9 @@
     'Cant.': 'Qty', 'Descripción': 'Description', 'Precio': 'Price', 'Subtotal': 'Subtotal', 'IVA (12%, incluido)': 'VAT (12%, included)', 'TOTAL': 'TOTAL', 'PAGOS RECIBIDOS': 'PAYMENTS RECEIVED',
     'Documento de prueba sin validez fiscal. No es una Factura Electrónica en Línea (FEL) ni está certificada por la SAT.': 'Test document with no tax validity. It is not an Electronic Invoice (FEL) and is not certified by the SAT.',
     'Generado con la demo de RoomDesk · empresa, NIT y huésped son datos ficticios.': 'Generated with the RoomDesk demo · company, tax ID and guest are fictitious.',
+    // ---------- Sin conexión ----------
+    'Sin conexión': 'Offline', 'Volvió la conexión.': 'You’re back online.',
+    'Sin conexión: la demo sigue funcionando y guarda todo en este navegador. WhatsApp y el correo necesitan internet.': 'Offline: the demo keeps working and saves everything in this browser. WhatsApp and email need internet.',
     // ---------- Buscador ----------
     '¿Qué quiere buscar?': 'What do you want to search?', 'Marque al menos una opción para buscar.': 'Tick at least one option to search.',
     'Escriba un nombre, número de habitación, correo, teléfono, país o concepto.': 'Type a name, room number, email, phone, country or item.',

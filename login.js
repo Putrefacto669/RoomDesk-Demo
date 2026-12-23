@@ -341,3 +341,18 @@ password.addEventListener('keydown', (e) => {
   }
   reduce.addEventListener?.('change', apply);
 })();
+
+// ==========================================================================
+// MODO SIN CONEXIÓN: registra el service worker (sw.js) y le avisa qué se cargó
+// ==========================================================================
+(function () {
+  if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+  const warm = () => navigator.serviceWorker.ready.then(reg => {
+    const urls = [location.href.split('#')[0], ...performance.getEntriesByType('resource').map(e => e.name)].filter(u => /^https?:/.test(u));
+    reg.active && reg.active.postMessage({ type: 'warm', urls });
+  }).catch(() => {});
+  addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').then(warm).catch(() => {});
+    setTimeout(warm, 8000); // fotos y video que cargan después
+  });
+})();
