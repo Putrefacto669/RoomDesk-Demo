@@ -8,6 +8,9 @@
     'Entrar a la demo · RoomDesk': 'Sign in to the demo · RoomDesk',
     'Versión de prueba de RoomDesk, sistema de gestión hotelera. Entre con usuario admin y clave 1234.': 'RoomDesk trial version, a hotel management system. Sign in with user admin and password 1234.',
     'Volver a RoomDesk': 'Back to RoomDesk', 'Cambiar tema de color': 'Change color theme', 'Cambiar entre tema claro y oscuro': 'Switch between light and dark theme',
+    'Administrá tu hotel, tus reservas': 'Manage your hotel, your bookings', 'y tus canales de venta desde un solo lugar.': 'and your sales channels from one place.',
+    'Caja, limpieza y roles': 'Cash, housekeeping and roles', 'Limpieza paso a paso': 'Step-by-step housekeeping', 'Cada puesto ve lo suyo': 'Each role sees its own',
+    'Huéspedes y mensajes': 'Guests and messages', 'Ficha del huésped': 'Guest profile', 'Factura de prueba': 'Test invoice',
     'Sistema de gestión hotelera': 'Hotel management system', 'Administre su propiedad, reservas': 'Manage your property, bookings',
     'y canales de venta desde un solo lugar.': 'and sales channels from one place.', 'Reservas en tiempo real': 'Real-time bookings',
     'Gantt visual · llegadas · salidas · in-house': 'Visual Gantt · arrivals · departures · in-house', 'Multi-propiedad': 'Multi-property',
@@ -16,6 +19,8 @@
     'El yeti de RoomDesk': 'The RoomDesk yeti', 'Usuario': 'User', 'Contraseña': 'Password', 'Mostrar contraseña': 'Show password', 'Ocultar contraseña': 'Hide password',
     'Iniciar sesión': 'Sign in', 'Demo: cada hotel tiene su cuenta': 'Demo: each hotel has its own account', 'Usar': 'Use',
     '¿Olvidó su contraseña o necesita ayuda?': 'Forgot your password or need help?', '¿Le interesa RoomDesk para su hotel?': 'Interested in RoomDesk for your hotel?',
+    '¿Olvidaste tu contraseña o necesitás ayuda?': 'Forgot your password or need help?', '¿Te interesa RoomDesk para tu hotel?': 'Interested in RoomDesk for your hotel?',
+    'Escribinos por WhatsApp': 'Message us on WhatsApp', 'Mirá los paquetes y precios': 'See plans and pricing', 'Por favor completá todos los campos': 'Please fill in all fields',
     'Escríbanos por WhatsApp': 'Message us on WhatsApp', 'Vea los paquetes y precios': 'See plans and pricing', 'Iniciando sesión...': 'Signing in...',
     'Por favor complete todos los campos': 'Please fill in all fields', 'Usuario o contraseña incorrectos': 'Wrong user or password',
     // ---------- Panel: estructura ----------
