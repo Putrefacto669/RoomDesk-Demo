@@ -9,8 +9,16 @@
     <title>RoomDesk — Versión de prueba (Hotel Ejemplo)</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- App en la pantalla de inicio (iPad, iPhone, Android): ícono, nombre y pantalla completa -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="RoomDesk">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#F5EEDD">
     <link rel="icon" type="image/png" href="img/favicon.png">
-    <link rel="stylesheet" href="dashboardstyle.css?v=28">
+    <link rel="stylesheet" href="dashboardstyle.css?v=35">
     <script>
         // Sin sesión de demo se vuelve al login. Es solo una muestra: no protege datos reales.
         (function () {
@@ -613,7 +621,7 @@
     <script src="../Booking-Roomdesk/i18n-hoteles.js?v=3"></script>
     <script src="i18n-demo.js?v=25"></script>
     <script src="../Booking-Roomdesk/hoteles.js?v=9"></script>
-    <script src="script-demo.js?v=36"></script>
+    <script src="script-demo.js?v=38"></script>
 
     <script>
         // ============================================================

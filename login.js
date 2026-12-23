@@ -1,3 +1,5 @@
+// Pantalla táctil (iPad, tablets): campos de 16 px y botones más grandes (ver .touch en login.css).
+document.documentElement.classList.toggle('touch', matchMedia('(hover: none), (pointer: coarse)').matches || navigator.maxTouchPoints > 1);
 // ==========================================================================
 // LOGIN DE LA DEMO — el yeti de RoomDesk
 // ==========================================================================

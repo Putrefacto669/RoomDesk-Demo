@@ -1,3 +1,5 @@
+// Pantalla táctil (iPad, tablets): botones más grandes y sin depender del mouse (ver .touch en el CSS).
+document.documentElement.classList.toggle('touch', matchMedia('(hover: none), (pointer: coarse)').matches || navigator.maxTouchPoints > 1);
 
 document.addEventListener('DOMContentLoaded', () => {
 
@@ -671,6 +673,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function fillTable(s, head, body) {
+        // La sección queda marcada en la tabla: en tablet se ocultan columnas secundarias (ver CSS).
+        const table = head.closest('table'); if (table && head === tableHead) table.dataset.section = currentSection;
         head.innerHTML = `<tr>${s.head.map(h => `<th>${h}</th>`).join('')}</tr>`;
         const rows = s.rows();
         body.innerHTML = rows.length
@@ -752,6 +756,9 @@ document.addEventListener('DOMContentLoaded', () => {
         return { occPct: avail ? occ * 100 / avail : 0, adr: occ ? roomRev / occ : 0, revpar: avail ? roomRev / avail : 0, revenue: roomRev + extras, roomNights: occ };
     }
     let trendDays = 30, trendMetric = 'occ';
+    // Tocar fuera del gráfico cierra su detalle (un solo listener, aunque el gráfico se redibuje).
+    let trendHide = null;
+    document.addEventListener('pointerdown', e => trendHide && trendHide(e));
     const qShort = n => `Q${Math.round(n).toLocaleString('es-GT')}`;
     const TREND_METRICS = {
         occ: { label: 'Ocupación', value: r => r.avail ? r.occ * 100 / r.avail : 0, fmt: n => `${Math.round(n)}%`, axis: n => `${Math.round(n)}%`, max: () => 100 },
@@ -829,8 +836,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const left = x(i) * rect.width / W;
             tip.style.left = `${Math.min(Math.max(left, 80), rect.width - 80)}px`;
         };
-        svg.addEventListener('mousemove', show);
-        svg.addEventListener('mouseleave', () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); });
+        // Mouse o dedo: con el dedo se toca (o se arrastra de lado) y el detalle queda hasta tocar afuera.
+        const hide = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); };
+        svg.addEventListener('pointermove', show);
+        svg.addEventListener('pointerdown', show);
+        svg.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hide(); });
+        trendHide = e => { if (!box.contains(e.target)) hide(); };
         $('trend-legend').innerHTML = `<span><i class="tc-key cur"></i>Últimos ${n} días</span><span><i class="tc-key prev"></i>${n} días anteriores</span>`;
     }
     $('trend-days').addEventListener('click', e => { const b = e.target.closest('[data-days]'); if (!b) return; trendDays = +b.dataset.days; renderTrends(); });

@@ -2938,3 +2938,89 @@ html { overflow-x: clip; }
 .header-pills { display: inline-flex; align-items: center; gap: 8px; }
 .offline-pill { padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(255, 159, 10, 0.16); color: var(--warning-color); border: 1px solid rgba(255, 159, 10, 0.4); }
 .offline-pill[hidden] { display: none; }
+
+/* ==========================================================================
+   iPAD Y TABLETS EN HORIZONTAL (y pantallas bajas en general)
+   ========================================================================== */
+/* En Safari del iPad, 100vh incluye la barra del navegador: dvh es el alto visible real. */
+@supports (height: 100dvh) {
+    .dashboard-container, .sidebar { height: 100dvh; }
+}
+/* El menú nunca queda cortado: si no entra, se desplaza adentro. */
+.liquid-nav { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+
+/* Pantallas bajas (iPad horizontal, laptops de 768 px): menú más compacto. */
+@media (min-width: 769px) and (max-height: 900px) {
+    :root { --nav-height: 40px; }
+    .sidebar { padding: 14px 12px; gap: 12px; }
+    .sidebar-header h2 { font-size: 25px; }
+    .sidebar-header h2 img { height: 38px; }
+    .liquid-nav { padding: 8px 6px; }
+    .liquid-nav .divider { margin-block: 6px; }
+    .lang-row { margin-bottom: 4px; }
+    .theme-btn { height: 34px; }
+    .user-profile { padding: 6px 10px; }
+    .role-switch { margin-top: 4px; }
+    .demo-save { margin-top: 6px; }
+    .logout-button { min-height: 38px; }
+}
+
+/* Tablet horizontal: aprovechar el ancho. */
+@media (min-width: 900px) and (max-width: 1366px) {
+    .dashboard-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .dashboard-cards .card { min-width: 0; }
+}
+@media (min-width: 980px) and (max-width: 1366px) {
+    .hk-board { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .hk-col { padding: 8px; }
+    .trend-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 769px) and (max-width: 1100px) {
+    .main-content { padding: 26px 22px; }
+}
+
+/* ==========================================================================
+   PANTALLAS TÁCTILES (iPad, tablets): pensado para el dedo
+   ========================================================================== */
+.touch button, .touch a, .touch [role="button"], .touch .gantt-track { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+/* iOS agranda la página al tocar un campo con letra menor a 16 px: se evita con 16 px. */
+.touch #modal-form-fields input, .touch #modal-form-fields select, .touch #modal-form-fields textarea,
+.touch .global-search input, .touch .role-switch select, .touch .report-type-group select, .touch .date-range-group input,
+.touch .rate-input input, .touch #cash-section input { font-size: 16px; }
+.touch .btn-icon { width: 40px; height: 40px; min-width: 40px; border-radius: 11px; }
+.touch .btn-stay, .touch .btn-secondary, .touch .btn-primary { min-height: 40px; }
+.touch .seg button { min-height: 38px; padding-inline: 14px; }
+.touch .hk-toggle { padding: 6px 10px; }
+.touch .link-btn { padding: 6px 0; }
+.touch .chip { min-height: 36px; }
+.touch .crud-table td { padding-block: 12px; }
+.touch .trend-chart svg { touch-action: pan-y; }
+.touch .gantt-ghost { display: none; } /* el "+ Reservar" sigue al mouse; con el dedo se toca el día y listo */
+/* Cuatro tarjetas en fila en tablet: el texto de abajo baja de línea en vez de cortarse. */
+@media (min-width: 900px) and (max-width: 1366px) {
+    .dashboard-cards .card { padding: 18px 16px; gap: 10px; }
+    .dashboard-cards .card-sub { white-space: normal; line-height: 1.35; }
+    .dashboard-cards .card-head h3 { font-size: 12px; }
+}
+@media (min-width: 900px) and (max-width: 1100px) {
+    .dashboard-cards .card-number { font-size: 32px; }
+}
+/* Tablas en tablet: menos relleno, encabezados en dos líneas y sin columnas secundarias.
+   Hasta 1280 px cubre el iPad Air (1180) y el iPad Pro de 11" (1194) en horizontal. */
+@media (min-width: 769px) and (max-width: 1280px) {
+    .crud-table th, .crud-table td { padding-left: 10px; padding-right: 10px; }
+    .crud-table th { white-space: normal; line-height: 1.25; }
+    .crud-table[data-section="Reservaciones"] :is(th, td):nth-child(4),
+    .crud-table[data-section="Reservaciones"] :is(th, td):nth-child(7) { display: none; }
+    .crud-table .action-buttons { gap: 4px; }
+    .crud-table[data-section="Habitaciones"] .cell-subtext { max-width: 14ch; }
+}
+@media (min-width: 769px) and (max-width: 1280px) {
+    .crud-table .room-thumb { width: 38px; height: 38px; }
+    .crud-table[data-section="Habitaciones"] .room-cell { gap: 8px; }
+}
+/* Ventanas en tablet horizontal: más anchas (hay espacio a los lados) para no tener que bajar tanto. */
+@media (min-width: 900px) and (max-height: 900px) {
+    .modal-card { max-width: 680px; max-height: 92vh; max-height: 92dvh; }
+    .detail-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
